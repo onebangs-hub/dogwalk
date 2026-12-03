@@ -2848,6 +2848,27 @@ function setupDogGait(wrap, bones, D = dog) {
 /* ------------------------------------------------------------------ */
 /* 모델마다 생김새가 달라서, 쉴 때(기본 자세) 꼭짓점을 훑어 머리 꼭대기·얼굴·등의 자리와 크기를 잰다.
    잰 자리는 그때의 뼈를 기준으로 적어 두고(offLocal, qFix), 걸을 때마다 그 뼈를 따라 움직인다. */
+/* 얼굴이 향한 쪽(yaw, headYaw 와 같은 부호)과 두 눈 사이 자리(eye, 모델 좌표). 눈 뼈가 없으면 코 뼈로 방향만 잰다.
+   소형견 뼈대는 걸음새에서 주둥이 방향을 재지 않아서, 고개가 옆으로 돌아간 채 만들어진 모델(말티푸)은 안경·머리띠가 몸 방향으로 놓여 얼굴에서 벗어났다. */
+function faceMark(head, loc, hp) {
+  let L = null, R = null, N = null;
+  head.traverse((b) => {
+    if (b === head || !b.isBone) return;
+    if (/^(L|Left)_?Eye|Eye_?(L|Left)$/i.test(b.name)) L = b;
+    else if (/^(R|Right)_?Eye|Eye_?(R|Right)$/i.test(b.name)) R = b;
+    else if (/(Nose|Muzzle|Snout)$/i.test(b.name)) N = b;
+  });
+  let x = 0, z = 0, eye = null;
+  if (L && R) {                                                              // 두 눈을 잇는 선에 수직인 쪽이 얼굴 정면
+    const a = loc(L), b = loc(R);
+    eye = a.clone().add(b).multiplyScalar(0.5);
+    x = b.z - a.z; z = a.x - b.x;
+    if (x * (eye.x - hp.x) + z * (eye.z - hp.z) < 0) { x = -x; z = -z; }       // 머리 뼈에서 눈 쪽이 앞
+  } else if (N) { const n = loc(N); x = n.x - hp.x; z = n.z - hp.z; }
+  let yaw = Math.hypot(x, z) < 1e-4 ? 0 : -Math.atan2(x, z);
+  if (Math.abs(yaw) < 0.12 || Math.abs(yaw) > 1.2) yaw = 0;                   // 거의 정면이거나 터무니없는 값이면 정면으로 본다
+  return { yaw: yaw, eye: eye };
+}
 function measureWear(D) {
   D.wear = null;
   const G = D.gait;
@@ -2858,7 +2879,8 @@ function measureWear(D) {
   const hp = loc(G.head), sp = loc(body), hipP = loc(G.hip);
   const BODY_MIX = 0.28;                                                     // 옷 자리: 가슴(앞) 쪽으로 당긴다 (조끼는 앞다리 뒤에 얹힌다)
   const mx = sp.x + (hipP.x - sp.x) * BODY_MIX, mz = sp.z + (hipP.z - sp.z) * BODY_MIX;
-  const yaw = G.headYaw || 0, cy = Math.cos(yaw), sy = -Math.sin(yaw);           // 주둥이 방향 (headYaw 는 그 방향의 반대 부호로 잰 값)
+  const FM = faceMark(G.head, loc, hp);
+  const yaw = G.headYaw || FM.yaw, cy = Math.cos(yaw), sy = -Math.sin(yaw);   // 주둥이 방향 (headYaw 는 그 방향의 반대 부호로 잰 값). 걸음새에서 재지 않은 뼈대는 눈·코 뼈로 잰다
   const v = new THREE.Vector3(), hw = [], hy = [], bw = [], by = [];
   let muzzle = 0, loY = 1e9, hiY = -1e9;
   D.model.traverse((o) => {
@@ -2894,7 +2916,7 @@ function measureWear(D) {
   const fx = sy, fz = cy;
   const pts = {                                                              // 자리(모델 좌표)와 크기(1 = 이만큼)
     head: { b: G.head, p: new THREE.Vector3(hp.x + fx * headR * 0.90, headTop - headR * 0.12, hp.z + fz * headR * 0.90), r: headR, yaw: yaw },   // 머리뼈가 뒤통수에 있어 앞으로 당겨 얹는다
-    face: { b: G.head, p: new THREE.Vector3(hp.x + fx * muzzle * 0.36, hp.y + headR * 0.42, hp.z + fz * muzzle * 0.36), r: headR * 0.72, yaw: yaw },
+    face: { b: G.head, p: FM.eye ? FM.eye.clone() : new THREE.Vector3(hp.x + fx * muzzle * 0.36, hp.y + headR * 0.42, hp.z + fz * muzzle * 0.36), r: headR * 0.72, yaw: yaw },   // 눈 뼈가 있으면 두 눈 사이에 건다
     body: { b: body, p: new THREE.Vector3(mx, bodyTop, mz), r: bodyR, yaw: 0 },
   };
   const out = { slots: {}, headR: headR, bodyR: bodyR, muzzle: muzzle, headTop: headTop, bodyTop: bodyTop, H: H };
@@ -4184,6 +4206,20 @@ function wearClear(slot) {
   if (w.obj) scene.remove(w.obj);
   delete WORN[slot];
 }
+/* 물건의 조각(메시)들을 한 원점(g)으로 모은다. 셰이더는 메시 원점마다 굽이·높낮이를 따로 계산하므로, 원점이 제각각이면 굽은 길에서 조각끼리, 또 강아지와 어긋난다 */
+function wearFlatten(g, m) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(), parts = [];
+  let plain = true;
+  m.traverse((o) => { if (o.isSkinnedMesh || o.isInstancedMesh) plain = false; else if (o.isMesh) parts.push(o); });
+  if (!plain || !parts.length) return;
+  parts.forEach((o) => {
+    const n = new THREE.Mesh(o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)), o.material);
+    n.name = o.name; n.castShadow = o.castShadow; n.renderOrder = o.renderOrder; n.frustumCulled = false;
+    g.add(n);
+  });
+  g.remove(m);
+}
 /* slot: head / face / neck / body, it: { url, scale, dx, dy, dz, rot } (없으면 벗는다) */
 function wearSet(slot, it) {
   wearClear(slot);
@@ -4197,7 +4233,7 @@ function wearSet(slot, it) {
     const wide = Math.max(size.x, 0.001);
     m.position.set(-c.x, -(slot === 'head' ? box.min.y : slot === 'body' ? box.max.y : c.y), -c.z);   // 모자는 밑면, 옷은 윗면, 나머지는 가운데를 자리에 맞춘다
     m.scale.setScalar(2 / wide);                                              // 가로 폭을 2 로 맞춘다 (1 = 잰 반지름)
-    g.add(m); g.visible = false; scene.add(g);
+    g.add(m); wearFlatten(g, m); g.visible = false; scene.add(g);
     rec.obj = g;
     updateWear();
   }, undefined, () => { /* 못 읽으면 아무것도 입지 않는다 */ });
@@ -4206,6 +4242,8 @@ function updateWear() {
   const A = dog.wear, any = WORN.head || WORN.face || WORN.neck || WORN.body;
   if (!any) return;
   const dh = warpYaw(dog.heading, dog.pos.x, dog.pos.z);
+  let py = 0, pz = 0;                                                          // 셰이더가 강아지를 옮기는 만큼: 물건도 똑같이 밀려야 굽은 길·언덕에서 몸에서 떨어지지 않는다 (목줄과 같은 방식)
+  if (WARP) { const r = warpRef(dog); py = groundY(r.x, r.z); pz = bendZ(r.x, r.z); }
   for (const slot in WORN) {
     const w = WORN[slot], o = w.obj;
     if (!o) continue;
@@ -4231,6 +4269,7 @@ function updateWear() {
       o.scale.setScalar(R * (w.fit.scale || 1));
       _wo.set(w.fit.dx || 0, w.fit.dy || 0, w.fit.dz || 0).multiplyScalar(R).applyQuaternion(_nq);
       o.position.add(_wo);
+      if (WARP) warpPin(o.position, py, pz);
       o.visible = true;
       continue;
     }
@@ -4242,6 +4281,7 @@ function updateWear() {
     if (w.fit.rot) o.rotateY(w.fit.rot * Math.PI / 180);
     _wo.set(w.fit.dx || 0, w.fit.dy || 0, w.fit.dz || 0).multiplyScalar(a.r).applyQuaternion(o.quaternion);
     o.position.add(_wo);
+    if (WARP) warpPin(o.position, py, pz);
     o.visible = true;
   }
 }
