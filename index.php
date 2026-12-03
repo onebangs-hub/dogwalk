@@ -381,7 +381,6 @@ $needLogin = !$u && setting('guest_play') !== '1';
     <?php $acts = array_values(array_filter(array_map('trim', preg_split('/[\r\n]+/', (string)setting('hero_acts'))), 'strlen'));
       shuffle($acts);                                      // 들어올 때마다 다른 차례로 보여 준다 ?>
     <?php if ($acts): ?>
-    <p class="stage-label">할 수 있는 것</p>
     <div class="acts" id="actsBox" aria-label="할 수 있는 것 (옆으로 넘겨 보기)">
       <div class="acts-track" id="actsTrack"><?php foreach ($acts as $a): ?><span><?php echo h($a); ?></span><?php endforeach; ?></div>
     </div>
