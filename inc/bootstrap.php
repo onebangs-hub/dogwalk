@@ -461,7 +461,8 @@ function course_world($course)
         'ambient' => model_file_ok($c['ambient']) ? asset($c['ambient']) : '',     // 코스 배경 소리 (파도 등)
         'groundImg' => model_file_ok($c['ground_img']) ? $c['ground_img'] : '', 'pano' => model_file_ok($c['pano']) ? $c['pano'] : '', 'objects' => array());
     foreach (rows('SELECT * FROM dw_course_objects WHERE course_id = ? ORDER BY id', array($course['id'])) as $o) {
-        if (model_file_ok($o['file_path'])) { $w['objects'][] = array('url' => $o['file_path'], 'x' => (float)$o['x'], 'z' => (float)$o['z'], 'y' => (float)$o['y'], 'h' => (float)$o['height'], 'rot' => (int)$o['rot'], 'r' => (float)$o['radius']); }
+        if (model_file_ok($o['file_path'])) { $w['objects'][] = array('url' => asset($o['file_path']),   // ?v=(파일 시각): 모델을 바꾸면 주소도 바뀌어 브라우저가 오래 들고 있어도 안전하다
+             'x' => (float)$o['x'], 'z' => (float)$o['z'], 'y' => (float)$o['y'], 'h' => (float)$o['height'], 'rot' => (int)$o['rot'], 'r' => (float)$o['radius']); }
     }
     return $w;
 }
@@ -545,7 +546,7 @@ function pick_course($user)
 function ua_info()
 {
     $ua = isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '';
-    $bot = $ua === '' || preg_match('/bot|crawl|spider|slurp|yeti|daum|facebookexternalhit|preview|monitor|curl|wget|python|headless|lighthouse/i', $ua);
+    $bot = $ua === '' || preg_match('/bot|crawl|spider|slurp|yeti|daum|facebookexternalhit|externalagent|preview|monitor|curl|wget|python|headless|lighthouse|scrap|bytespider|whatsapp|inspectiontool|mediapartners|feedfetcher|pinterest|ia_archiver|okhttp|java\/|go-http|axios|node-fetch|httpclient|^mozilla\/5\.0$/i', $ua);   // 링크 미리보기(카카오톡 kakaotalk-scrap 등)·수집기·프로그램 접속은 사람으로 세지 않는다
     $device = preg_match('/ipad|tablet|sm-t|playbook|silk/i', $ua) ? 'tablet' : (preg_match('/mobi|iphone|android/i', $ua) ? 'mobile' : 'pc');
     $os = preg_match('/iphone|ipad|ipod/i', $ua) ? 'iOS' : (preg_match('/android/i', $ua) ? 'Android' : (preg_match('/windows/i', $ua) ? 'Windows' : (preg_match('/mac os/i', $ua) ? 'macOS' : (preg_match('/linux/i', $ua) ? 'Linux' : '기타'))));
     $br = preg_match('/edg/i', $ua) ? 'Edge' : (preg_match('/samsungbrowser/i', $ua) ? 'Samsung Internet' : (preg_match('/kakaotalk/i', $ua) ? 'KakaoTalk' : (preg_match('/whale/i', $ua) ? 'Whale' : (preg_match('/chrome|crios/i', $ua) ? 'Chrome' : (preg_match('/firefox|fxios/i', $ua) ? 'Firefox' : (preg_match('/safari/i', $ua) ? 'Safari' : '기타'))))));

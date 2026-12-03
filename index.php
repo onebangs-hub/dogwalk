@@ -143,6 +143,14 @@ $needLogin = false;                                          // 로그인 없이
 <?php if (setting('pwa_enabled') === '1'): ?><link rel="manifest" href="manifest.php"><meta name="theme-color" content="<?php echo h(setting('pwa_theme')); ?>"><?php endif; ?>
 <link rel="icon" href="assets/img/icon-192.png">
 <link rel="stylesheet" href="<?php echo h(asset('assets/css/style.css')); ?>">
+<?php
+// 미리 받기: 화면 스크립트를 읽고 해석하는 동안 강아지·보호자 모델과 이 코스의 배경 모델을 함께 내려받기 시작한다 (코스를 바꿀 때 기다리는 시간이 준다)
+$pre = array();
+foreach (array($js['dogModel'], $js['ownerModel']) as $m) { if ($m !== '') { $pre[$m] = 1; } }
+if ($js['world']) { foreach ($js['world']['objects'] as $o) { $pre[$o['url']] = 1; } }
+foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href="<?php echo h($m); ?>" as="fetch" crossorigin="anonymous">
+<?php endforeach; ?>
+<link rel="modulepreload" href="./assets/vendor/three/three.module.min.js">
 <script type="importmap">
 {
   "imports": {

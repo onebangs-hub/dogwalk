@@ -4902,6 +4902,17 @@ function endWalk() {
   });
 }
 
+/* 산책 중에 창을 닫거나 다른 사이트로 가면 그때까지 걸은 기록을 남긴다 ([산책 끝내기] 를 누르지 않고 나가는 사람이 많아 기록이 비어 있었다) */
+window.addEventListener('pagehide', () => {
+  if (!game.running || game.time < 30) return;
+  const body = JSON.stringify({
+    name: game.name, time: game.timeOfDay, distance: Math.round(game.distance * 10) / 10, duration: Math.floor(game.time),
+    treats: game.treats, fetches: game.fetches, pooped: game.pooped, cleaned: game.cleaned,
+    happiness: Math.round(game.happiness), score: calcScore(),
+  });
+  try { if (navigator.sendBeacon(CFG.api + '?action=save', new Blob([body], { type: 'application/json' }))) game.running = false; } catch (e) { /* 못 보내도 그냥 닫힌다 */ }
+});
+
 function loadStats() {
   fetch(CFG.api + '?action=list').then((r) => r.json()).then((j) => {
     if (!j || !j.ok) return;
@@ -6715,8 +6726,10 @@ function cafeDraw(dt, t) {
 }
 
 /* 산책 인원: 화면이 열려 있는 동안 30초마다 서버에 알리고 지금 접속한 기기 수에 가상 보호자 수를 더해 위쪽에 '산책 중 N명' 으로 보인다 */
-function onlineShow(n) {
-  if (CFG.npc && (CFG.npc.count | 0) > 0) n += CFG.npc.count | 0;   // 산책길의 가상 보호자도 산책 인원에 더한다
+let onlineReal = 0;
+function onlineShow(n) { onlineReal = n; onlineRender(); }
+function onlineRender() {                                     // 산책길에 나와 있는 가상 보호자 수를 더한다 (나왔다 들어갔다 하므로 숫자도 자연스럽게 오르내린다)
+  const n = onlineReal + (typeof npcActive === 'function' ? npcActive() : 0);
   const t = n > 0 ? '산책 중 ' + n + '명' : '';
   const b = $('hudNext'); if (b) b.dataset.online = t;
   const nv = $('navOnline'); if (nv) { nv.textContent = t; nv.classList.toggle('hidden', !t); }
@@ -6726,7 +6739,7 @@ function onlinePing() {
   fetch(CFG.api + '?action=online', { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
     .then((r) => r.json()).then((j) => { if (j && j.ok) onlineShow(j.n | 0); }).catch(() => {});
 }
-onlinePing(); setInterval(onlinePing, 30000);
+onlinePing(); setInterval(onlinePing, 30000); setInterval(onlineRender, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) onlinePing(); });
 
 /* ------------------------------------------------------------------ */
@@ -6792,7 +6805,7 @@ function npcMake(i, rnd) {
     name: NPC_NAMES[(i + ((rnd() * 7) | 0)) % NPC_NAMES.length], dogH: dogs[(rnd() * dogs.length) | 0].h || 0.4,
     s: 0, dir: rnd() < 0.5 ? 1 : -1, off: 0.6 + rnd() * 0.35, sp0: 0.95 + rnd() * 0.4, sp: 0, wait: 0, next: 8 + rnd() * 25,
     lead: 0.7 + rnd() * 0.5, side: 0.4 + rnd() * 0.2, pos: new THREE.Vector3(), h: 0, dpos: new THREE.Vector3(), dh: 0,
-    avoid: 0, om: null, gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
+    on: rnd() < 0.8, flip: 10 + rnd() * 50, avoid: 0, om: null, gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
   };
   const pool = i % 2 ? (NPC_MEN.length ? NPC_MEN : NPC_WOMEN) : (NPC_WOMEN.length ? NPC_WOMEN : NPC_MEN);   // 남녀를 번갈아
   if (pool.length) N.om = pool[(rnd() * pool.length) | 0];
@@ -6803,6 +6816,25 @@ function npcMake(i, rnd) {
   N.dpos.copy(N.pos); N.dh = N.h;
   N.o = { x: N.pos.x, z: N.pos.z, h: N.h, dx: N.dpos.x, dz: N.dpos.z, dh: N.dh, sit: 0, dogH: N.dogH, dog: N.name };
   return N;
+}
+/* 지금 산책길에 나와 있는 가상 보호자 수 (아직 만들기 전이면 정한 수의 80% 쯤) */
+function npcActive() {
+  if (!NPC_CFG) return 0;
+  if (!npcs.length) return Math.round((NPC_CFG.count | 0) * 0.8);
+  let n = 0; for (let i = 0; i < npcs.length; i++) if (npcs[i].on) n++;
+  return n;
+}
+/* 산책을 마치고 들어간 사람이 다시 나올 때: 내게서 멀리 떨어진 곳에서 나타난다 (눈앞에서 갑자기 생기지 않게) */
+function npcRespawn(N) {
+  for (let k = 0; k < 8; k++) {
+    if (NPC_LOOP) N.s = Math.random() * TAU; else N.s = NPC_X0 + Math.random() * (NPC_X1 - NPC_X0);
+    N.dir = Math.random() < 0.5 ? 1 : -1;
+    N.h = npcAt(N, N.pos);
+    if (N.park) { npcParkPick(N, N.pos.x, N.s, Math.random); N.pos.set(N.tx, 0, N.tz); npcParkPick(N, N.pos.x, N.s, Math.random); }
+    if (Math.hypot(N.pos.x - owner.pos.x, N.pos.z - owner.pos.z) > NPC_SEE + 10) break;
+  }
+  N.dpos.copy(N.pos); N.avoid = 0; N.wait = 0;
+  if (N.gh) { N.gh.man.position.set(N.pos.x, 0, N.pos.z); N.gh.pet.position.set(N.pos.x, 0, N.pos.z); }
 }
 function npcGhostDrop(N) {
   const gh = N.gh; if (!gh) return;
@@ -6817,12 +6849,22 @@ function npcTick(dt, t) {
   // 서로 비켜 갈 상대: 가상 보호자, 나와 내 강아지, 같은 코스의 다른 보호자 (카페 밖에서만)
   const who = NPC_WHO; who.length = 0;
   if (!cafe.inside) {
-    for (let i = 0; i < npcs.length; i++) who.push(npcs[i].pos);
+    for (let i = 0; i < npcs.length; i++) if (npcs[i].on) who.push(npcs[i].pos);
     who.push(owner.pos, dog.pos);
     ghosts.forEach((gh) => who.push(gh.man.position));
   }
   for (let i = 0; i < npcs.length; i++) {
     const N = npcs[i];
+    // 나왔다 들어갔다: 시간에 따라 산책길에 나와 있을 사람의 비율이 천천히 바뀌고(62~92%), 그에 맞춰 멀리 있는 사람만 들어가거나 새로 나온다
+    N.flip -= dt;
+    if (N.flip <= 0) {
+      N.flip = 15 + Math.random() * 45;
+      const want = 0.62 + 0.3 * (0.5 + 0.5 * Math.sin(t / 150 + (NPC_CFG.seed | 0))), frac = npcActive() / npcs.length;
+      const far = Math.hypot(N.pos.x - owner.pos.x, N.pos.z - owner.pos.z) > NPC_SEE + 10;
+      if (far && N.on && frac > want + 0.03) N.on = false;
+      else if (far && !N.on && frac < want - 0.03) { N.on = true; npcRespawn(N); }
+    }
+    if (!N.on) { if (N.gh) N.gh.man.visible = N.gh.pet.visible = false; continue; }
     // 걷기: 가끔 멈춰 강아지가 냄새를 맡게 기다리고, 길 끝에서는 돌아선다
     if (N.wait > 0) { N.wait -= dt; N.sp += (0 - N.sp) * (1 - Math.exp(-6 * dt)); }
     else {
