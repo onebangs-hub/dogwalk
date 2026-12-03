@@ -42,41 +42,47 @@
     }
   }
 
-  /* ---- 앱 설치 (PWA): 홈 화면에 바로가기를 만들지 물어본다. '아니요'를 고르면 다시 묻지 않는다 ---- */
+  /* ---- 앱 설치 (PWA): 홈 화면에 바로가기를 만들지 물어본다 ----
+     브라우저가 설치 창을 띄워 줄 수 있으면(크롬·엣지·삼성 인터넷) 그 창을 열고, 아니면(아이폰, 그 밖의 브라우저, 앱 안의 브라우저) 만드는 방법을 알려 준다.
+     '아니요'를 고르면 7일 동안 묻지 않고, 설치했으면 묻지 않는다. */
   var deferred = null, swReady = null;
   if (A.pwa && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     swReady = navigator.serviceWorker.register(A.base + 'sw.js', { scope: A.base }).catch(function () { return null; });
     var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
-    var bar = null, hud = $('hud');
+    var bar = null, hud = $('hud'), ua = navigator.userAgent;
     var walking = function () { return !!hud && !hud.classList.contains('hidden'); };   // 메인의 시작 화면에서는 묻고, 산책 중에는 조작 버튼을 가리지 않게 띄우지 않는다
+    var refused = function () { var t = parseInt(store('dw_install_no'), 10); return t > 1e12 && Date.now() - t < 7 * 86400000; };   // 예전 값 '1' 은 지난 것으로 본다
     var closeBar = function () { if (bar) { bar.remove(); bar = null; } };
     var askInstall = function () { if (!deferred) return; deferred.prompt(); deferred.userChoice.then(function () { deferred = null; closeBar(); }); };
-    var showBar = function (onYes) {
-      if (bar || standalone || store('dw_install_no') === '1' || walking()) return;
+    var howTo = function () {
+      if (/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(ua)) return '이 화면은 앱 안에서 열려 있어요. 크롬이나 사파리 같은 기본 브라우저로 연 뒤 다시 눌러 주세요.';
+      if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return '아래쪽(또는 위쪽)의 공유 버튼을 누른 뒤 "홈 화면에 추가"를 고르면 바로가기가 생깁니다.';
+      if (/Android/i.test(ua)) return '브라우저 메뉴(⋮ 또는 ≡)에서 "홈 화면에 추가" 또는 "앱 설치"를 눌러 주세요.';
+      return '주소창 오른쪽의 설치 아이콘을 누르거나, 브라우저 메뉴에서 "앱 설치" 또는 "바로가기 만들기"를 골라 주세요.';
+    };
+    var showBar = function () {
+      if (bar || standalone || refused() || store('dw_installed') === '1' || walking()) return;
       bar = document.createElement('div'); bar.className = 'dw-install';
       bar.style.cssText = 'max-width:calc(100vw - 24px);box-sizing:border-box;white-space:normal;border-radius:22px';   // 좁은 화면에서는 글이 두 줄로 내려간다
       bar.innerHTML = '<span>홈 화면에 도그워크 바로가기를 만들까요?</span><button type="button" style="white-space:nowrap;flex:none">만들기</button><button type="button" class="x" style="white-space:nowrap;flex:none">아니요</button>';
-      bar.children[1].addEventListener('click', onYes);
-      bar.children[2].addEventListener('click', function () { store('dw_install_no', '1'); closeBar(); });
+      bar.children[1].addEventListener('click', function () {
+        if (deferred) { askInstall(); return; }
+        bar.children[0].textContent = howTo();                 // 설치 창을 띄울 수 없는 브라우저: 방법을 알려 준다
+        bar.removeChild(bar.children[1]); bar.children[1].textContent = '확인';
+      });
+      bar.children[2].addEventListener('click', function () { store('dw_install_no', String(Date.now())); closeBar(); });
       document.body.appendChild(bar);
     };
     if (hud && window.MutationObserver) new MutationObserver(function () { if (walking()) closeBar(); }).observe(hud, { attributes: true, attributeFilter: ['class'] });
-    window.addEventListener('appinstalled', closeBar);
+    window.addEventListener('appinstalled', function () { store('dw_installed', '1'); closeBar(); });
     window.addEventListener('beforeinstallprompt', function (e) {
       e.preventDefault(); deferred = e;
+      store('dw_installed', '0');                               // 이 신호가 온다는 것은 아직 설치하지 않았다는 뜻
       var btn = $('btnInstall');
       if (btn) { btn.classList.remove('hidden'); btn.addEventListener('click', askInstall); }
-      showBar(askInstall);
+      showBar();
     });
-    // 아이폰·아이패드 사파리는 설치 창을 띄워 줄 수 없어서, 만들기를 누르면 방법을 알려 준다
-    var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (ios && !/CriOS|FxiOS|EdgiOS|KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua)) {
-      showBar(function () {
-        if (!bar) return;
-        bar.children[0].textContent = '사파리 아래쪽의 공유 버튼을 누른 뒤 "홈 화면에 추가"를 고르면 바로가기가 생깁니다.';
-        bar.removeChild(bar.children[1]); bar.children[1].textContent = '확인';
-      });
-    }
+    setTimeout(showBar, 3500);                                  // 설치 신호를 주지 않는 브라우저에서도 물어본다
   }
 
   /* ---- 푸시 알림 ---- */
