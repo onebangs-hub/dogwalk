@@ -56,6 +56,7 @@ td.plus { color: #166534; } td.minus { color: var(--signal); } td.empty { text-a
 .dw-layer { position: fixed; inset: 0; z-index: 100; background: rgba(20,20,19,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .dw-box { background: var(--white); border-radius: 24px; padding: 28px; width: min(400px, 100%); } .dw-box p { margin: 0 0 20px; font-size: 16px; }
 .dw-btns { display: flex; gap: 10px; justify-content: flex-end; }
+.tabs { display: flex; gap: 8px; margin: 14px 0 4px; } .tabs a { padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(20,20,19,.25); font-size: 14px; text-decoration: none; color: inherit; } .tabs a.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
 .dw-install { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 90; display: flex; gap: 12px; align-items: center; padding: 12px 14px 12px 20px; background: var(--ink); color: var(--canvas); border-radius: 999px; font-size: 14px; white-space: nowrap; }
 .dw-install button { border: 0; border-radius: 999px; padding: 8px 14px; font-size: 13px; background: var(--canvas); color: var(--ink); cursor: pointer; } .dw-install button.x { background: transparent; color: var(--canvas); }
 #langSlot button { font-size: 12px; padding: 5px 9px; border-radius: 999px; border: 1px solid rgba(20,20,19,.25); background: transparent; } #langSlot button.on { background: var(--ink); color: var(--canvas); }

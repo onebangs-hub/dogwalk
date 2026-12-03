@@ -11,7 +11,8 @@ if (is_post()) {
     elseif (strlen($pw) < 8) { $err = '비밀번호는 8자 이상으로 정해 주세요.'; }
     elseif ($pw !== (isset($_POST['password2']) ? (string)$_POST['password2'] : '')) { $err = '비밀번호 확인이 맞지 않습니다.'; }
     elseif ($nick === '') { $err = '닉네임을 적어 주세요.'; }
-    elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = '이메일 주소를 확인해 주세요.'; }
+    elseif ($email === '') { $err = '이메일을 적어 주세요. 아이디·비밀번호를 찾을 때 씁니다.'; }
+    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $err = '이메일 주소를 확인해 주세요.'; }
     elseif (!isset($_POST['terms'])) { $err = '이용 안내에 동의해 주세요.'; }
     elseif (val('SELECT 1 FROM dw_users WHERE username = ?', array($id))) { $err = '이미 쓰고 있는 아이디입니다.'; }
     else {
@@ -39,12 +40,12 @@ page_head('회원가입', 'register');
     <label>비밀번호 확인<input type="password" name="password2" maxlength="60" autocomplete="new-password" required></label>
     <label>닉네임<input name="nickname" maxlength="20" value="<?php echo h(post('nickname')); ?>" required></label>
     <label>강아지 이름 <small>(선택)</small><input name="dog_name" maxlength="12" value="<?php echo h(post('dog_name')); ?>"></label>
-    <label>이메일 <small>(선택)</small><input type="email" name="email" maxlength="120" value="<?php echo h(post('email')); ?>"></label>
+    <label>이메일 <small>(아이디·비밀번호를 찾을 때 씁니다)</small><input type="email" name="email" maxlength="120" value="<?php echo h(post('email')); ?>" required></label>
     <?php if ($kakao): ?>
     <label>휴대폰 번호 <small>(선택 · 산책 알림용)</small><input name="phone" maxlength="13" inputmode="numeric" value="<?php echo h(post('phone')); ?>" placeholder="01012345678"></label>
     <label class="check"><input type="checkbox" name="kakao_agree" <?php echo isset($_POST['kakao_agree']) ? 'checked' : ''; ?>> 카카오 알림톡으로 산책 알림과 포인트·결제 안내를 받겠습니다</label>
     <?php endif; ?>
-    <label class="check"><input type="checkbox" name="terms" required> 서비스 이용과 개인정보 수집(아이디, 닉네임, 선택 입력 항목)에 동의합니다</label>
+    <label class="check"><input type="checkbox" name="terms" required> 서비스 이용과 개인정보 수집(아이디, 닉네임, 이메일, 선택 입력 항목)에 동의합니다</label>
     <button type="submit" class="btn btn-primary lg">가입하기</button>
   </form>
   <p class="muted">이미 계정이 있나요? <a href="<?php echo h(url('login.php')); ?>">로그인</a></p>

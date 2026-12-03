@@ -1,6 +1,7 @@
 <?php
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
+ *  46: 아이디·비밀번호 찾기 요청 기록과 재설정 링크 (dw_find)
  *  45: 포인트 상점에 루돌프 머리띠 (assets/models/shop/rudolph_band.glb, 모든 강아지가 쓴다)
  *  44: 핏불테리어 모델 등록 (assets/models/pitbull.glb, Tripo 리깅)
  *  43: 포인트 상점에 하트 선글라스 (assets/models/shop/heart_glasses.glb, 모든 강아지가 쓴다)
@@ -568,6 +569,20 @@ function dw_migrate($from)
             q("INSERT INTO dw_items (kind, slot, name, description, model_path, dress_model, dress_tex, dress_dog_id, thumb_path, price, amount, buy_url, section, mall_price, dress_cfg, fit_scale, off_x, off_y, off_z, rot, sort, is_active, created_at)
                VALUES ('wear', 'head', '루돌프 머리띠', '빨간 뿔과 귀가 달린 크리스마스 머리띠. 모든 강아지가 쓸 수 있어요', 'assets/models/shop/rudolph_band.glb', '', '', 0, 'assets/img/item/rudolph_band.png', 500, 0, '', 'point', '', '', 1.0, 0, 0, 0, 0, 72, 1, ?)", array(now()));
         }
+    }
+    if ($from < 46) {                                  // 아이디·비밀번호 찾기: 요청 기록(횟수 제한)과 비밀번호 재설정 링크의 열쇠(해시만 저장, 30분, 한 번)
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_find (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            kind ENUM('id','pw') NOT NULL,
+            user_id INT UNSIGNED NULL,
+            email VARCHAR(120) NOT NULL,
+            token_hash CHAR(64) NULL,
+            expires_at DATETIME NULL,
+            used_at DATETIME NULL,
+            ip VARCHAR(45) NOT NULL DEFAULT '',
+            created_at DATETIME NOT NULL,
+            KEY ix_token (token_hash), KEY ix_email (email, created_at), KEY ix_ip (ip, created_at), KEY ix_user (user_id, kind)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
     set_setting('schema_ver', DW_SCHEMA);
 }

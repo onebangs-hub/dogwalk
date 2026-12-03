@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 45);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 46);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -132,6 +132,9 @@ function settings_defaults()
         // 푸시
         'push_enabled' => '0', 'vapid_public' => '', 'vapid_private' => '', 'push_subject' => '',
         'push_events' => 'remind,points,charge,cancel,streak,notice',
+        // 메일 발송 (SMTP): 아이디·비밀번호 찾기 메일. site_url 은 메일 속 링크에 쓰는 사이트 주소
+        'smtp_host' => '', 'smtp_port' => '465', 'smtp_secure' => 'ssl', 'smtp_user' => '', 'smtp_pass' => '',
+        'mail_from' => '', 'mail_from_name' => '', 'site_url' => '',
         // 번역, 앱 설치, 음악
         'translate_enabled' => '0', 'pwa_enabled' => '1', 'pwa_name' => '도그워크', 'pwa_short' => 'DogWalk',
         'pwa_theme' => '#141413', 'pwa_bg' => '#f3f0ee', 'music_enabled' => '1', 'music_volume' => '40', 'step_sound' => 'assets/sounds/footsteps.mp3',
@@ -538,7 +541,7 @@ function track_visit($page)
 function page_names()
 {
     return array('index' => '첫 화면', 'walk' => '산책 시작', 'login' => '로그인', 'register' => '회원가입', 'mypage' => '내 정보',
-        'charge' => '포인트 충전', 'history' => '산책 기록');
+        'charge' => '포인트 충전', 'history' => '산책 기록', 'find' => '아이디·비밀번호 찾기');
 }
 
 /* ---------- 예약 작업 (접속이 있을 때 5분마다) ---------- */

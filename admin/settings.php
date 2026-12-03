@@ -21,6 +21,17 @@ if (is_post()) {
             }
         }
         flash('앱 설치 설정을 저장했습니다.');
+    } elseif ($act === 'mail') {
+        save_settings_from_post(array('smtp_host' => array('text', 100), 'smtp_port' => array('int', 1, 65535), 'smtp_secure' => array('enum', array('ssl', 'tls', 'none')),
+            'smtp_user' => array('text', 120), 'mail_from' => array('text', 120), 'mail_from_name' => array('text', 40), 'site_url' => array('text', 120)));
+        if (isset($_POST['smtp_pass']) && is_string($_POST['smtp_pass']) && $_POST['smtp_pass'] !== '') { set_setting('smtp_pass', $_POST['smtp_pass']); }   // 비우면 저장된 값을 그대로 둔다
+        if (!preg_match('#^https?://[^\s/]+#i', setting('site_url'))) { set_setting('site_url', rtrim(full_url(''), '/')); }                          // 메일 속 링크의 주소: 비우면 지금 접속한 주소
+        if (setting('mail_from') !== '' && !filter_var(setting('mail_from'), FILTER_VALIDATE_EMAIL)) { flash('보내는 주소가 메일 주소 모양이 아닙니다.', 'warn'); }
+        else { flash('메일 발송 설정을 저장했습니다. 시험 메일을 보내 확인해 주세요.'); }
+    } elseif ($act === 'mailtest') {
+        require_once DW_ROOT . '/inc/mail.php';
+        $r = mail_send(post('to'), '[' . setting('pwa_name', '도그워크') . '] 메일 발송 시험', "관리자 화면에서 보낸 시험 메일입니다.\n\n이 메일이 보이면 아이디·비밀번호 찾기 메일도 같은 방법으로 나갑니다.\n\n" . mail_site_url(''));
+        flash($r[0] ? post('to') . ' 로 시험 메일을 보냈습니다. 받은 편지함(스팸함)을 확인해 주세요.' : '보내지 못했습니다. ' . $r[1], $r[0] ? 'ok' : 'warn');
     } elseif ($act === 'password') {
         $new = isset($_POST['new_password']) ? (string)$_POST['new_password'] : '';
         if (!password_verify(isset($_POST['cur_password']) ? (string)$_POST['cur_password'] : '', $me['pass_hash'])) { flash('현재 비밀번호가 맞지 않습니다.', 'warn'); }
@@ -38,7 +49,7 @@ $env = array(
     array('install.php', !is_file(DW_ROOT . '/install.php'), is_file(DW_ROOT . '/install.php') ? '설치가 끝났으면 지워 주세요' : '지워짐'),
     array('보안 접속(https)', is_https(), is_https() ? '사용 중' : '운영 서버에서는 https 를 권장합니다 (앱 설치·푸시에 필요)'),
 );
-admin_head('사이트 설정', 'settings.php', '첫 화면 문구, 사업자 정보, 앱 설치(PWA), 관리자 비밀번호를 정합니다. 산책 규칙은 배경·코스, 포인트 규칙은 포인트, 결제·알림 연결 정보는 각 화면에서 정합니다. DB 접속 정보만 서버의 config.php 에 있습니다.');
+admin_head('사이트 설정', 'settings.php', '첫 화면 문구, 사업자 정보, 앱 설치(PWA), 메일 발송, 관리자 비밀번호를 정합니다. 산책 규칙은 배경·코스, 포인트 규칙은 포인트, 결제·알림 연결 정보는 각 화면에서 정합니다. DB 접속 정보만 서버의 config.php 에 있습니다.');
 $in = function ($k, $label, $hint = '', $max = 200) use ($S) { echo '<label>' . $label . ($hint ? ' <small>' . $hint . '</small>' : '') . '<input type="text" name="' . $k . '" maxlength="' . $max . '" value="' . h($S[$k]) . '"></label>'; };
 ?>
 <div class="grid g2">
@@ -72,5 +83,25 @@ $in = function ($k, $label, $hint = '', $max = 200) use ($S) { echo '<label>' . 
   <h3>관리자 비밀번호 바꾸기 <small class="hint">(<?php echo h($me['username']); ?>)</small></h3>
   <form method="post" class="inline" autocomplete="off"><?php echo csrf_field(); ?><input type="hidden" name="act" value="password">
     <label>현재 비밀번호<input type="password" name="cur_password" autocomplete="current-password" required></label><label>새 비밀번호 <small>8자 이상</small><input type="password" name="new_password" autocomplete="new-password" required></label><button class="b pri">바꾸기</button></form></div>
+</div>
+<div class="grid g2">
+<div class="card"><h2>메일 발송 <small class="hint">아이디·비밀번호 찾기 메일을 보내는 SMTP 계정</small></h2>
+  <form method="post" class="f" autocomplete="off"><?php echo csrf_field(); ?><input type="hidden" name="act" value="mail">
+    <div class="row"><?php $in('smtp_host', 'SMTP 서버', '비우면 찾기 기능을 쓰지 않음', 100); ?>
+      <label>포트<input type="number" name="smtp_port" min="1" max="65535" value="<?php echo h($S['smtp_port']); ?>"></label>
+      <label>보안<select name="smtp_secure"><?php foreach (array('ssl' => 'SSL (보통 465)', 'tls' => 'STARTTLS (보통 587)', 'none' => '없음') as $k => $v): ?><option value="<?php echo $k; ?>" <?php echo $S['smtp_secure'] === $k ? 'selected' : ''; ?>><?php echo $v; ?></option><?php endforeach; ?></select></label></div>
+    <div class="row"><?php $in('smtp_user', '계정', '메일 서비스의 아이디 또는 메일 주소', 120); ?>
+      <label>비밀번호 <small><?php echo $S['smtp_pass'] !== '' ? '저장됨 (' . strlen($S['smtp_pass']) . '자) · 바꿀 때만 입력' : '입력 필요'; ?></small><input type="password" name="smtp_pass" autocomplete="new-password"></label></div>
+    <div class="row"><?php $in('mail_from', '보내는 주소', '계정의 메일 주소와 같게', 120); $in('mail_from_name', '보내는 이름', '비우면 앱 이름', 40); ?></div>
+    <?php $in('site_url', '사이트 주소', '메일 속 링크에 씁니다. 비우면 지금 접속한 주소로 저장', 120); ?>
+    <div><button class="b pri">저장</button></div></form></div>
+<div class="card"><h2>시험 메일 <small class="hint">저장한 설정으로 한 통 보내 봅니다</small></h2>
+  <form method="post" class="inline"><?php echo csrf_field(); ?><input type="hidden" name="act" value="mailtest">
+    <label>받는 주소<input type="email" name="to" maxlength="120" value="<?php echo h($me['email']); ?>" required></label><button class="b pri">시험 보내기</button></form>
+  <ul class="check-list">
+    <li><span>네이버 메일</span><span></span><span>smtp.naver.com · 465 · SSL. 네이버 메일 환경설정에서 POP3/SMTP 사용을 켜야 합니다</span></li>
+    <li><span>구글(Gmail)</span><span></span><span>smtp.gmail.com · 465 · SSL. 계정 비밀번호 대신 앱 비밀번호를 넣습니다</span></li>
+    <li><span>찾기 화면</span><span><?php echo badge($S['smtp_host'] !== '' && filter_var($S['mail_from'], FILTER_VALIDATE_EMAIL) ? '사용 중' : '꺼짐', $S['smtp_host'] !== '' && filter_var($S['mail_from'], FILTER_VALIDATE_EMAIL) ? 'ok' : 'no'); ?></span><span>SMTP 서버와 보내는 주소를 저장하면 로그인 화면의 아이디·비밀번호 찾기가 동작합니다</span></li>
+  </ul></div>
 </div>
 <?php admin_foot();

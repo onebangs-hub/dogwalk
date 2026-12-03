@@ -10,7 +10,8 @@ if (is_post()) {
         $nick = cut(post('nickname'), 20); $email = post('email');
         $phone = preg_replace('/\D/', '', post('phone')); $agree = $kakao && isset($_POST['kakao_agree']) && strlen($phone) >= 10;
         if ($nick === '') { flash('닉네임을 적어 주세요.', 'warn'); }
-        elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) { flash('이메일 주소를 확인해 주세요.', 'warn'); }
+        elseif ($email === '') { flash('이메일을 적어 주세요. 아이디·비밀번호를 찾을 때 씁니다.', 'warn'); }
+        elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) { flash('이메일 주소를 확인해 주세요.', 'warn'); }
         else {
             q('UPDATE dw_users SET nickname = ?, email = ?, dog_name = ?, phone = ?, kakao_agree = ? WHERE id = ?',
                 array($nick, $email !== '' ? $email : null, cut(post('dog_name'), 12) ?: null, $phone !== '' ? $phone : null, $agree ? 1 : 0, $u['id']));
@@ -96,7 +97,7 @@ page_head('내 정보', 'mypage');
     <label>아이디<input value="<?php echo h($u['username']); ?>" disabled></label>
     <label>닉네임<input name="nickname" maxlength="20" value="<?php echo h($u['nickname']); ?>" required></label>
     <label>강아지 이름<input name="dog_name" maxlength="12" value="<?php echo h($u['dog_name']); ?>"></label>
-    <label>이메일<input type="email" name="email" maxlength="120" value="<?php echo h($u['email']); ?>"></label>
+    <label>이메일 <small>(아이디·비밀번호를 찾을 때 씁니다)</small><input type="email" name="email" maxlength="120" value="<?php echo h($u['email']); ?>" required></label>
     <?php if ($kakao): ?>
     <label>휴대폰 번호<input name="phone" maxlength="13" inputmode="numeric" value="<?php echo h($u['phone']); ?>" placeholder="01012345678"></label>
     <label class="check"><input type="checkbox" name="kakao_agree" <?php echo $u['kakao_agree'] ? 'checked' : ''; ?>> 카카오 알림톡으로 산책 알림과 포인트·결제 안내 받기</label>

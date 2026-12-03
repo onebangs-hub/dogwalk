@@ -38,6 +38,7 @@ page_head('로그인', 'login');
     <label class="check"><input type="checkbox" name="keep"> 로그인 상태 유지 (내 기기에서만 켜 주세요)</label>
     <button type="submit" class="btn btn-primary lg">로그인</button>
   </form>
+  <p class="muted"><a href="<?php echo h(url('find.php')); ?>">아이디 찾기</a> · <a href="<?php echo h(url('find.php?tab=pw')); ?>">비밀번호 찾기</a></p>
   <p class="muted">처음이신가요? <a href="<?php echo h(url('register.php')); ?>">회원가입</a></p>
 </section>
 <?php page_foot();

@@ -185,3 +185,17 @@ CREATE TABLE IF NOT EXISTS dw_languages (
   sort INT NOT NULL DEFAULT 0,
   visible TINYINT(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 아이디·비밀번호 찾기: 요청 기록(횟수 제한)과 비밀번호 재설정 링크의 열쇠(해시만 저장, 30분, 한 번)
+CREATE TABLE IF NOT EXISTS dw_find (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  kind ENUM('id','pw') NOT NULL,
+  user_id INT UNSIGNED NULL,
+  email VARCHAR(120) NOT NULL,
+  token_hash CHAR(64) NULL,
+  expires_at DATETIME NULL,
+  used_at DATETIME NULL,
+  ip VARCHAR(45) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL,
+  KEY ix_token (token_hash), KEY ix_email (email, created_at), KEY ix_ip (ip, created_at), KEY ix_user (user_id, kind)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
