@@ -4,7 +4,7 @@
  * 설정은 모두 관리자 화면(/admin)에서 바꾸며 DB(dw_settings, dw_models)에 저장됩니다.
  */
 require __DIR__ . '/inc/page.php';
-$u = current_user();
+$u = device_user();                                         // 로그인 없이 이 기기의 계정 (처음 오면 만든다)
 track_visit('index');
 maybe_cron();
 
@@ -116,7 +116,7 @@ $dogNames = $courseNames = $colorNames = array();        // 시작 화면의 기
 foreach (rows("SELECT name FROM dw_models WHERE kind = 'dog' AND is_active = 1 ORDER BY sort, id") as $m) { $dogNames[] = $m['name']; }
 foreach (rows('SELECT name FROM dw_courses WHERE is_active = 1 ORDER BY sort, id') as $c) { $courseNames[] = $c['name']; }
 foreach ($colors as $c) { $colorNames[] = $c[1]; }
-$needLogin = !$u && setting('guest_play') !== '1';
+$needLogin = false;                                          // 로그인 없이 기기마다 계정을 쓴다
 ?>
 <!DOCTYPE html>
 <html lang="ko">
@@ -279,7 +279,7 @@ $needLogin = !$u && setting('guest_play') !== '1';
     <div class="shop-mall hidden" id="shopMallBar"></div>
     <div class="shop-tabs" id="shopTabs"></div>
     <div class="shop-grid" id="shopGrid"></div>
-    <p class="shop-note" id="shopNote"><?php echo $u ? '산 물건은 [입히기] 를 누르면 모든 강아지가 바로 입습니다.' : '로그인하면 포인트로 사서 입힐 수 있습니다.'; ?></p>
+    <p class="shop-note" id="shopNote">산 물건은 [입히기] 를 누르면 모든 강아지가 바로 입습니다.</p>
   </div>
 </div>
 <?php endif; ?>
@@ -329,11 +329,8 @@ $needLogin = !$u && setting('guest_play') !== '1';
       <a href="photos.php" class="navlink opt">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="story.php" class="navlink opt"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
       <a href="mypage.php" class="navlink me"><?php echo h($u['nickname']); ?> · <?php echo nf($u['points']); ?>P</a>
-      <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a><?php endif; ?>
-      <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">로그아웃</button></form>
-      <?php else: ?>
-      <a href="login.php" class="navlink">로그인</a>
-      <a href="register.php" class="navlink opt">회원가입</a>
+      <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a>
+      <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">관리자 나가기</button></form><?php endif; ?>
       <?php endif; ?>
       <button type="button" id="btnStartNav" class="btn btn-primary sm">산책 시작</button>
     </nav>
@@ -344,10 +341,9 @@ $needLogin = !$u && setting('guest_play') !== '1';
     <img class="logo-big" src="<?php echo h(asset('assets/img/logo.png')); ?>" alt="DogWalk 3D 강아지 산책">
     <p class="tagline"><?php echo nl2br(h(setting('hero_title'))); ?></p>
     <?php foreach (flash_take() as $f): ?><p class="home-flash"><?php echo h($f[0]); ?></p><?php endforeach; ?>
-    <?php if ($needLogin): ?><p class="home-flash">산책하려면 <a href="login.php">로그인</a>해 주세요.</p><?php endif; ?>
 
     <?php if ($u): ?>
-    <!-- 로그인한 회원: 고르는 칸을 첫 화면에 바로 펼친다 -->
+    <!-- 고르는 칸을 첫 화면에 바로 펼친다 -->
     <div class="panel">
       <div class="picks" id="pickField">
         <div class="dogpick wide"><span>강아지</span>
@@ -407,23 +403,23 @@ $needLogin = !$u && setting('guest_play') !== '1';
         <span class="namelab">강아지 이름</span>
         <input type="text" id="dogName" maxlength="12" placeholder="이름을 적어 주세요" autocomplete="off" aria-label="강아지 이름">
       </div>
-      <button type="button" id="btnStart" class="btn-go"><?php echo $u ? '산책 시작' : '산책 경험해보기'; ?></button>
+      <button type="button" id="btnStart" class="btn-go">산책 시작</button>
     </div>
     <?php if ($u): ?>
-    <!-- 휴대폰에서만 보이는 칸: 밖에서 실제로 걷는 산책 재기 (로그인한 회원) -->
+    <!-- 휴대폰에서만 보이는 칸: 밖에서 실제로 걷는 산책 재기 -->
     <a class="real-cta" href="<?php echo h(url('walk.php')); ?>">
       <b>실제 산책 재기</b><span>휴대폰을 들고 밖에서 걸으면 시간 · 거리 · 걸은 길이 기록됩니다</span>
     </a>
     <?php endif; ?>
-    <a class="cue" href="#more"><?php echo $u ? '조작 방법과 기능' : '회원 기능 보기'; ?><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></a>
+    <a class="cue" href="#more">조작 방법과 기능<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></a>
   </section>
 
-  <!-- 아래 칸: 회원이 쓸 수 있는 기능 -->
+  <!-- 아래 칸: 조작 방법과 할 수 있는 것 -->
   <section class="more" id="more">
     <div class="more-in">
-      <p class="eyebrow"><?php echo $u ? '산책 준비' : '회원 기능'; ?></p>
-      <h2><?php echo $u ? '이렇게 걷습니다' : '회원가입하면 이런 것들을 할 수 있어요'; ?></h2>
-      <p class="more-lead"><?php echo h(setting('hero_lead')); ?><?php if (!$u): ?> 지금은 기본 강아지로 걷는 체험 산책입니다. 가입하면 아래 기능이 모두 열립니다.<?php endif; ?></p>
+      <p class="eyebrow">산책 준비</p>
+      <h2>이렇게 걷습니다</h2>
+      <p class="more-lead"><?php echo h(setting('hero_lead')); ?> 이름 · 입힌 옷 · 포인트는 지금 쓰는 기기에 그대로 남습니다.</p>
 
       <?php if ($u): ?>
       <div class="keys wide">
@@ -472,8 +468,8 @@ $needLogin = !$u && setting('guest_play') !== '1';
         </article>
         <?php if (setting('presence', '1') === '1'): ?>
         <article class="feat">
-          <h3>같은 시간의 다른 회원</h3>
-          <p>같은 코스를 걷는 다른 회원이 실루엣으로 함께 보입니다.</p>
+          <h3>같은 시간의 다른 보호자</h3>
+          <p>같은 코스를 걷는 다른 보호자가 실루엣으로 함께 보입니다.</p>
         </article>
         <?php endif; ?>
         <?php if ($js['shop'] !== null): ?>
@@ -513,8 +509,6 @@ $needLogin = !$u && setting('guest_play') !== '1';
         <div><b id="statDist">0 m</b><span>누적 거리</span></div>
         <?php if ($u): ?>
         <div class="strip-cta"><a class="btn-line" href="mypage.php">내 정보 · 포인트</a></div>
-        <?php else: ?>
-        <div class="strip-cta"><a class="btn-go sm" href="register.php">회원가입</a><a class="btn-line" href="login.php">로그인</a></div>
         <?php endif; ?>
       </div>
     </div>
@@ -598,7 +592,7 @@ $needLogin = !$u && setting('guest_play') !== '1';
       <li><b>공 던지기</b><span>Space를 누르면 줄이 길어지고 강아지가 공을 물어 옵니다. 돌아오면 앉아서 받습니다.</span></li>
       <li><b>개인기</b><span>앉아, 손, 점프, 돌아. 아래쪽 [행동] 버튼을 누르면 나오는 메뉴에서 고르거나 숫자 1~4를 누르면 강아지가 보호자 앞으로 와서 합니다.</span></li>
       <li><b>물 주기</b><span>걷다 보면 수분이 줄어듭니다. [행동] 메뉴의 물 주기 또는 숫자 5를 누르면 보호자가 물그릇을 내밀고 강아지가 다가와 마십니다. 수분이 차고 체력도 조금 돌아옵니다.</span></li>
-      <?php if (setting('cafe_on', '1') === '1'): ?><li><b>애견카페</b><span>코스 중간에 있는 카페 문 앞에서 [행동]을 누르면 들어갑니다. 안에서는 목줄을 풀어 강아지가 마음껏 뛰어놀고 급수대에서 스스로 물을 마십니다. 같은 카페에 있는 회원과 대화할 수 있고(Enter), [카페 나가기]를 누르면 산책길로 돌아옵니다.</span></li><?php endif; ?>
+      <?php if (setting('cafe_on', '1') === '1'): ?><li><b>애견카페</b><span>코스 중간에 있는 카페 문 앞에서 [행동]을 누르면 들어갑니다. 안에서는 목줄을 풀어 강아지가 마음껏 뛰어놀고 급수대에서 스스로 물을 마십니다. 파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있고(Enter), [카페 나가기]를 누르면 산책길로 돌아옵니다.</span></li><?php endif; ?>
       <li><b>행동 (E)</b><span>배변 치우기, 강아지 쓰다듬기. 벤치는 의자 위에 뜨는 [쉬기]를 누르면 앉고, 일어날 때는 [행동]입니다.</span></li>
       <li><b>사진 (P)</b><span>오른쪽 위 [사진]을 누르면 지금 화면을 담습니다. 조작 버튼은 빠지고 아래에 이름과 코스, 걸은 거리, 날짜가 붙습니다. [사진 저장]으로 내려받으세요.</span></li>
       <li><b>체력</b><span>체력이 떨어지면 강아지가 느려집니다. 벤치에 앉아 쉬면 회복됩니다.</span></li>

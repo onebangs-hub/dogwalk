@@ -1,6 +1,6 @@
 <?php
 /**
- * 도그워크(DogWalk) - 산책이야기: 칠판 입간판에 쪽지(글 + 사진)를 붙여 다른 회원과 나눈다. 회원만 읽고 쓴다.
+ * 도그워크(DogWalk) - 산책이야기: 칠판 입간판에 쪽지(글 + 사진)를 붙여 다른 보호자와 나눈다. 기기 계정이 있으면 읽고 쓴다.
  *   story.php                 칠판 화면 (embed=1 이면 산책 화면 위에 겹쳐 여는 모양)
  *   GET  story.php?action=list&before=  쪽지 목록 (JSON)
  *   POST story.php?action=post (JSON)   쪽지 붙이기: AI 심사를 통과해야 붙는다
@@ -8,7 +8,7 @@
  */
 require __DIR__ . '/inc/page.php';
 require_once __DIR__ . '/inc/story.php';
-$u = current_user();
+$u = device_user();
 $embed = get('embed') === '1';
 $action = get('action');
 $on = setting('story_on', '1') === '1';
@@ -26,7 +26,7 @@ function story_list($before, $per, $u)
 }
 
 if ($action !== '') {
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 산책이야기를 볼 수 있어요.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     if (!$on) { json_out(array('ok' => false, 'msg' => '지금은 산책이야기를 쉬고 있어요.'), 403); }
     if ($action === 'list') { json_out(array('ok' => true) + story_list((int)get('before'), $per, $u)); }
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
@@ -101,7 +101,7 @@ if ($action !== '') {
     json_out(array('ok' => false, 'msg' => '알 수 없는 요청입니다.'), 400);
 }
 
-if (!$u && !$embed) { flash('로그인하면 산책이야기를 볼 수 있습니다.'); redirect('login.php?next=' . rawurlencode(url('story.php'))); }
+if (!$u && !$embed) { flash('잠시 뒤 다시 들어와 주세요.', 'warn'); redirect('index.php'); }
 
 $first = $u && $on ? story_list(0, $per, $u) : array('items' => array(), 'more' => false);
 $album = array();
@@ -127,7 +127,7 @@ if ($embed) {
 ?>
 <link rel="stylesheet" href="<?php echo h(asset('assets/css/story.css')); ?>">
 <?php if (!$u): ?>
-<p class="sb-off">로그인하면 산책이야기를 볼 수 있어요.</p>
+<p class="sb-off">잠시 뒤 다시 들어와 주세요.</p>
 <?php elseif (!$on): ?>
 <p class="sb-off">지금은 산책이야기를 쉬고 있어요.</p>
 <?php else: ?>

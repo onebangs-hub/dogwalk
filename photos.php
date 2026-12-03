@@ -5,8 +5,8 @@
  */
 require __DIR__ . '/inc/page.php';
 
-$u = current_user();
-if (!$u) { flash('로그인하면 사진첩을 쓸 수 있습니다.'); redirect('login.php?to=photos.php'); }
+$u = device_user();
+if (!$u) { flash('잠시 뒤 다시 들어와 주세요.', 'warn'); redirect('index.php'); }
 
 if (is_post()) {
     csrf_check();

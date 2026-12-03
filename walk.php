@@ -6,7 +6,7 @@
  */
 require __DIR__ . '/inc/page.php';
 
-$u = require_login();                 // 실제 산책은 로그인한 회원만 (기록이 내 산책 기록으로 남는다)
+$u = require_login();                 // 실제 산책은 이 기기의 계정에 기록한다
 $arg = array($u['id']);
 $sum = row('SELECT COUNT(*) c, COALESCE(SUM(distance),0) d, COALESCE(SUM(duration),0) t FROM dw_real_walks WHERE user_id = ?', $arg);
 $list = rows('SELECT * FROM dw_real_walks WHERE user_id = ? ORDER BY id DESC LIMIT 20', $arg);
@@ -24,7 +24,7 @@ page_head('실제 산책 재기', 'walk');
 <link rel="stylesheet" href="<?php echo h(asset('assets/vendor/leaflet/leaflet.css')); ?>">
 <script src="<?php echo h(asset('assets/vendor/leaflet/leaflet.js')); ?>"></script>
 <h1>실제 산책 재기</h1>
-<p class="lead">휴대폰을 들고 강아지와 밖을 걸으면 걸은 시간과 거리를 재 드립니다. 걸은 길은 지도로 볼 수 있게 <b>내 기록에만</b> 저장되며, 다른 회원에게는 보이지 않습니다.</p>
+<p class="lead">휴대폰을 들고 강아지와 밖을 걸으면 걸은 시간과 거리를 재 드립니다. 걸은 길은 지도로 볼 수 있게 <b>내 기록에만</b> 저장되며, 다른 보호자에게는 보이지 않습니다.</p>
 
 <div class="card rw-note" id="rwDesktop" hidden>
   <p><b>이 기능은 휴대폰에서 씁니다.</b> 지금 화면은 컴퓨터로 보입니다. 휴대폰 브라우저로 이 주소를 열어 주세요.</p>

@@ -73,8 +73,8 @@ if ($action === 'save') {
             $sd = (int)setting('pt_streak_days', 7); $sb = (int)setting('pt_streak_bonus', 50);
             if ($sd > 0 && $sb > 0 && $streak % $sd === 0) { add_points($u['id'], $sb, 'streak', $streak . '일 연속 산책'); $earned += $sb; $streakBonus = $sb; $notes[] = $streak . '일 연속 보너스 +' . $sb . 'P'; }
         }
-        if ($rec['name'] !== '강아지' && !$me['dog_name']) { q('UPDATE dw_users SET dog_name = ? WHERE id = ?', array($rec['name'], $u['id'])); }
     }
+    if ($u && $rec['name'] !== '강아지' && $rec['name'] !== (string)$u['dog_name']) { q('UPDATE dw_users SET dog_name = ? WHERE id = ?', array($rec['name'], $u['id'])); }   // 이 기기의 강아지 이름으로 남긴다
     q('INSERT INTO dw_walks (user_id, guest_id, dog_name, time_of_day, distance, duration, treats, fetches, pooped, cleaned, happiness, score, points, device, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         array($u ? $u['id'] : null, $u ? null : $gid, $rec['name'], $rec['time'], $rec['distance'], $rec['duration'], $rec['treats'], $rec['fetches'], $rec['pooped'], $rec['cleaned'],
             $rec['happiness'], $rec['score'], $earned, ua_info()['device'], now()));
@@ -86,13 +86,22 @@ if ($action === 'save') {
         notify_user($u['id'], 'streak', array('연속일' => (string)$streak, '포인트' => nf($streakBonus) . 'P', '잔액' => nf($bal) . 'P'));
     }
     if ($u) { $msg = $earned > 0 ? '기록 저장 · ' . nf($earned) . 'P 적립 (보유 ' . nf($bal) . 'P)' . ($notes ? ' · ' . implode(', ', $notes) : '') : '기록을 저장했습니다.'; }
-    else { $msg = '기록을 저장했습니다. 로그인하면 산책할 때마다 포인트가 쌓입니다.'; }
+    else { $msg = '기록을 저장했습니다.'; }
     json_out(array('ok' => true, 'record' => $rec, 'points' => $earned, 'balance' => $bal, 'msg' => $msg));
 }
 
+if ($action === 'dog_name') {                                // 산책을 시작할 때 적은 강아지 이름을 이 기기의 계정에 남긴다
+    if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
+    csrf_check();
+    $in = json_decode(file_get_contents('php://input'), true);
+    $nm = cut(is_array($in) && isset($in['name']) ? trim((string)$in['name']) : '', 12);
+    if ($nm !== '' && $nm !== '강아지') { q('UPDATE dw_users SET dog_name = ? WHERE id = ?', array($nm, $u['id'])); }
+    json_out(array('ok' => true, 'name' => $nm));
+}
 if ($action === 'prefs') {       // 회원의 선택 저장: 강아지, 보호자, 코스, 털 색
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 고를 수 있습니다.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     csrf_check();
     $in = json_decode(file_get_contents('php://input'), true);
     if (!is_array($in)) { json_out(array('ok' => false, 'msg' => '잘못된 요청입니다.'), 400); }
@@ -194,7 +203,7 @@ if ($action === 'presence') {    // 같은 코스를 걷는(또는 같은 애견
 
 if ($action === 'cafe_say') {    // 애견카페 안에서 보호자끼리 나누는 말
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인한 뒤에 대화할 수 있습니다.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     csrf_check();
     session_write_close();
     if (setting('cafe_on', '1') !== '1' || setting('cafe_chat', '1') !== '1') { json_out(array('ok' => false, 'msg' => '지금은 대화를 쓸 수 없습니다.'), 403); }
@@ -219,7 +228,7 @@ if ($action === 'cafe_say') {    // 애견카페 안에서 보호자끼리 나�
 
 if ($action === 'photo') {                                   // 산책 사진 올리기 (회원만)
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 사진첩에 저장됩니다.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     $in = json_decode(file_get_contents('php://input'), true);
     $img = is_array($in) && isset($in['img']) && is_string($in['img']) ? $in['img'] : '';
     if (strpos($img, 'data:image/jpeg;base64,') !== 0) { json_out(array('ok' => false, 'msg' => '사진을 읽지 못했습니다.'), 400); }
@@ -261,7 +270,7 @@ if ($action === 'real_path') {                               // 지난 산책의
 
 if ($action === 'shop_buy' || $action === 'shop_wear') {      // 애견상점: 사기 / 입히기
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 살 수 있습니다.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     if (setting('shop_on', '1') !== '1') { json_out(array('ok' => false, 'msg' => '지금은 상점을 열지 않았습니다.'), 403); }
     $in = json_decode(file_get_contents('php://input'), true);
     if (!is_array($in)) { json_out(array('ok' => false, 'msg' => '잘못된 요청입니다.'), 400); }
@@ -308,7 +317,7 @@ if ($action === 'shop_buy' || $action === 'shop_wear') {      // 애견상점: �
 
 if ($action === 'gift_open') {                               // 산책길 선물 상자 열기 (회원만). 무엇이 나올지는 서버가 정한다: 주로 포인트, 가끔 상점의 옷·악세서리
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 선물 상자를 열 수 있어요.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     csrf_check();
     session_write_close();
     if (setting('gift_on', '1') !== '1') { json_out(array('ok' => false, 'cap' => 1, 'msg' => '지금은 선물 상자가 없어요.'), 403); }
@@ -348,7 +357,7 @@ if ($action === 'gift_open') {                               // 산책길 선물
 
 if ($action === 'vet_ask') {                                 // AI 동물병원 상담 (회원만). 포인트를 먼저 쓰고, 답을 받지 못하면 돌려준다
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 상담할 수 있어요.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     if (setting('vet_on', '1') !== '1') { json_out(array('ok' => false, 'msg' => '지금은 동물병원 문을 닫았어요.'), 403); }
     if (setting('vet_key', '') === '') { json_out(array('ok' => false, 'msg' => '상담 선생님이 아직 출근 전이에요. (관리자 > AI 동물병원에서 API 키를 넣어 주세요)'), 503); }
     $in = json_decode(file_get_contents('php://input'), true);
@@ -396,7 +405,7 @@ if ($action === 'vet_ask') {                                 // AI 동물병원 
 
 if ($action === 'real_save') {                               // 휴대폰으로 잰 실제 산책 기록 저장 (회원만)
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인이 필요합니다.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     $in = json_decode(file_get_contents('php://input'), true);
     if (!is_array($in)) { json_out(array('ok' => false, 'msg' => '잘못된 요청입니다.'), 400); }
     $dist = num_in($in, 'distance', 0, 100000, false);

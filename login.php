@@ -2,7 +2,8 @@
 require __DIR__ . '/inc/page.php';
 $next = get('next', post('next'));
 if (!preg_match('#^/[^/\\\\]#', $next)) { $next = ''; }       // 같은 사이트 안의 경로만
-if (current_user()) { redirect($next !== '' ? $next : 'index.php'); }
+$cu = current_user();
+if ($cu && $cu['role'] === 'admin') { redirect($next !== '' ? $next : 'admin/'); }     // 이 화면은 관리자(와 예전 계정) 로그인용. 일반 이용자는 기기 계정을 쓴다
 $err = '';
 if (is_post()) {
     csrf_check();
@@ -24,12 +25,12 @@ if (is_post()) {
         }
     }
 }
-page_head('로그인', 'login');
+page_head('관리자 로그인', 'login');
 ?>
 <section class="card narrow">
-  <p class="eyebrow">Sign in</p>
-  <h1>로그인</h1>
-  <p class="muted">다시 오셨군요. 강아지가 산책을 기다리고 있어요.</p>
+  <p class="eyebrow">Admin</p>
+  <h1>관리자 로그인</h1>
+  <p class="muted">관리자 계정으로 들어갑니다. 산책은 로그인 없이 바로 할 수 있어요.</p>
   <?php if ($err): ?><p class="flash warn"><?php echo h($err); ?></p><?php endif; ?>
   <form method="post" class="form">
     <?php echo csrf_field(); ?><input type="hidden" name="next" value="<?php echo h($next); ?>">
@@ -38,7 +39,6 @@ page_head('로그인', 'login');
     <label class="check"><input type="checkbox" name="keep"> 로그인 상태 유지 (내 기기에서만 켜 주세요)</label>
     <button type="submit" class="btn btn-primary lg">로그인</button>
   </form>
-  <p class="muted"><a href="<?php echo h(url('find.php')); ?>">아이디 찾기</a> · <a href="<?php echo h(url('find.php?tab=pw')); ?>">비밀번호 찾기</a></p>
-  <p class="muted">처음이신가요? <a href="<?php echo h(url('register.php')); ?>">회원가입</a></p>
+  <p class="muted"><a href="<?php echo h(url('index.php')); ?>">산책하러 가기</a></p>
 </section>
 <?php page_foot();

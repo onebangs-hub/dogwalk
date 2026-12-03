@@ -17,7 +17,7 @@ if ($action === 'latest') {            // 서비스워커: 이 기기에 온 가
 if (!isset($_SERVER['HTTP_X_CSRF']) || !hash_equals(csrf_token(), $_SERVER['HTTP_X_CSRF'])) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 403); }
 $u = current_user();
 if ($action === 'subscribe') {
-    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인이 필요합니다.'), 401); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     $ua = ua_info();
     q('INSERT INTO dw_push_subs (user_id, endpoint, endpoint_hash, device, browser, created_at) VALUES (?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), fails = 0', array($u['id'], $ep, $hash, $ua['device'], $ua['os'] . ' · ' . $ua['browser'], now()));

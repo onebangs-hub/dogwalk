@@ -38,7 +38,7 @@ admin_head('포인트', 'points.php', '회원은 가입할 때 기본 포인트�
 <div class="card"><h2>포인트 규칙</h2>
   <form method="post" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="rules">
     <div class="row">
-      <label>회원가입 기본 포인트 <small>0 = 지급하지 않음</small><input type="number" name="pt_signup" min="0" value="<?php echo h($S['pt_signup']); ?>"></label>
+      <label>처음 온 기기에 주는 포인트 <small>0 = 지급하지 않음 · 쿠키를 지우면 새 기기로 봅니다</small><input type="number" name="pt_signup" min="0" value="<?php echo h($S['pt_signup']); ?>"></label>
       <label>100m 걸을 때마다 (P)<input type="number" name="pt_per_100m" min="0" value="<?php echo h($S['pt_per_100m']); ?>"></label>
       <label>산책 한 번 최대 (P)<input type="number" name="pt_walk_max" min="0" value="<?php echo h($S['pt_walk_max']); ?>"></label>
     </div><div class="row">

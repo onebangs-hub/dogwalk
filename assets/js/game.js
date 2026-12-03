@@ -3328,7 +3328,7 @@ function giftsOff() { gifts.off = true; gifts.forEach((t) => { t.mesh.visible = 
 function giftOpen(t) {
   if (t.pop > 0 || gifts.wait) return;
   t.pop = 0.5; bark(2);                                        // 통 튀어 오르며 사라지고, 다른 자리에 새 상자가 놓인다
-  if (!CFG.login) { if (!gifts.told) { gifts.told = true; toast('선물 상자예요! 로그인하면 열어서 포인트와 선물을 받을 수 있어요.'); } return; }
+  if (!CFG.login) { if (!gifts.told) { gifts.told = true; toast('선물 상자예요! 화면을 새로 고치면 열 수 있어요.'); } return; }
   gifts.wait = true;
   fetch(CFG.api + '?action=gift_open', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}' })
     .then((r) => r.json()).then((j) => {
@@ -4772,6 +4772,10 @@ function startWalk() {
   const name = $('dogName').value.trim().slice(0, 12);
   game.name = name || '강아지';
   store('dogwalk_name', name); store('dogwalk_time', game.timeOfDay);
+  if (CFG.login && name && name !== CFG.dogName) {             // 이 기기의 계정에 강아지 이름을 남긴다 (다음에 와도 그대로)
+    CFG.dogName = name;
+    fetch(CFG.api + '?action=dog_name', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ name: name }) }).catch(() => {});
+  }
   $('hudName').textContent = game.name;
   resetWalk();
   show('startLayer', false); show('resultLayer', false); show('hud', true);
@@ -4822,7 +4826,7 @@ function photoUpload(src) {
   const st = $('shotState'), link = $('shotAlbum');
   show('shotAlbum', false);
   if (!st) return;
-  if (!CFG.login) { st.className = 'shot-state warn'; st.textContent = '로그인하면 사진첩에 모을 수 있어요.'; return; }
+  if (!CFG.login) { st.className = 'shot-state warn'; st.textContent = '화면을 새로 고치면 사진첩에 모을 수 있어요.'; return; }
   st.className = 'shot-state'; st.textContent = '사진첩에 저장하는 중…';
   const k = Math.min(1, 1280 / src.width), w = Math.round(src.width * k), h = Math.round(src.height * k);
   const sm = document.createElement('canvas'); sm.width = w; sm.height = h;
@@ -5469,7 +5473,7 @@ function cafeTableMates(table) { const l = []; cafe.others.forEach((O) => { if (
 function cafeChatMode() {
   const can = !!CFG.cafe.chat, on = can && cafe.seat > 0;
   show('chatForm', on); show('chatNote', !on); $('chatBox').classList.toggle('guest', !on);
-  $('chatNote').textContent = !CFG.login ? '로그인하면 다른 보호자를 만나고 대화할 수 있습니다.' : !can ? '지금은 대화를 쓸 수 없습니다.' : '파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있어요.';
+  $('chatNote').textContent = !CFG.login ? '화면을 새로 고치면 다른 보호자와 대화할 수 있어요.' : !can ? '지금은 대화를 쓸 수 없습니다.' : '파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있어요.';
   if (!on && document.activeElement === $('chatInput')) $('chatInput').blur();
 }
 function cafeSit(s) {
@@ -5838,7 +5842,7 @@ function vetPts() {
   const el = $('vetPts'); if (!el) return;
   el.textContent = VET.login ? '내 포인트 ' + (VET.points | 0).toLocaleString() + 'P' : '';
   const n = $('vetNote');
-  if (n) n.textContent = !VET.login ? '로그인하면 상담할 수 있어요.' : (VET.cost > 0 ? '질문 하나에 ' + VET.cost + 'P 를 써요. 답을 받지 못하면 돌려드려요.' : '상담은 무료예요.') + ' 응급 상황이면 바로 가까운 동물병원에 가세요.';
+  if (n) n.textContent = !VET.login ? '화면을 새로 고치면 상담할 수 있어요.' : (VET.cost > 0 ? '질문 하나에 ' + VET.cost + 'P 를 써요. 답을 받지 못하면 돌려드려요.' : '상담은 무료예요.') + ' 응급 상황이면 바로 가까운 동물병원에 가세요.';
 }
 /* 말풍선 한 줄. who: 'doc' | 'me' | 'sys'. typing 이면 글자가 차례로 나오고, 그동안 의사 선생님이 손짓하며 말한다 */
 function vetSay(who, text, typing) {
@@ -5863,7 +5867,7 @@ function vetSay(who, text, typing) {
 function vetAsk(q) {
   q = String(q || '').trim();
   if (!q || vet.busy) return;
-  if (!VET.login) { vetSay('sys', '로그인하면 상담할 수 있어요.'); return; }
+  if (!VET.login) { vetSay('sys', '화면을 새로 고치면 상담할 수 있어요.'); return; }
   vet.busy = true; vet.think = true;
   vetSay('me', q);
   const wait = vetSay('sys', '선생님이 생각하고 있어요…');
@@ -6042,7 +6046,7 @@ function shopRender() {
       if (it.url) btns = '<a class="b pri buy" href="' + escH(it.url) + '" target="_blank" rel="noopener">사러 가기</a>';
     } else {
       sub = shopSlotName(it) + ' · ' + (SHOP.login && it.own && it.kind !== 'treat' ? '가지고 있음' : price);
-      if (!SHOP.login) btns = '<a class="b pri" href="login.php">로그인하고 사기</a>';
+      if (!SHOP.login) btns = '';
       else if (it.kind === 'treat') btns = '<button type="button" class="b pri" data-buy="' + it.id + '">' + price + ' 사기</button>';
       else if (!it.own) btns = '<button type="button" class="b pri" data-buy="' + it.id + '">' + price + ' 사기</button>';
       else if (it.on) btns = '<button type="button" class="b" data-off="' + it.slot + '">벗기</button>';
@@ -6055,7 +6059,7 @@ function shopRender() {
   });
   const pt = $('shopPts');
   if (pt) pt.textContent = SHOP.login && sec === 'point' ? '내 포인트 ' + shop.points.toLocaleString() + 'P' : '';
-  shopMsg(shop.msg || (sec === 'mall' ? (all.length ? '[사러 가기] 를 누르면 쇼핑몰의 상품 페이지가 새 창으로 열려요.' : '') : SHOP.login ? '산 물건은 [입히기] 를 누르면 모든 강아지가 바로 입습니다.' : '로그인하면 포인트로 사서 입힐 수 있습니다.'), shop.msgWarn);
+  shopMsg(shop.msg || (sec === 'mall' ? (all.length ? '[사러 가기] 를 누르면 쇼핑몰의 상품 페이지가 새 창으로 열려요.' : '') : SHOP.login ? '산 물건은 [입히기] 를 누르면 모든 강아지가 바로 입습니다.' : '포인트로 사서 입힐 수 있어요.'), shop.msgWarn);
 }
 function shopMsg(t, warn) {
   const el = $('shopNote');
@@ -6099,7 +6103,7 @@ function shopWearApply(sl, id) {
 function shopWear(id, slot) {
   const it0 = id ? shop.items.find((x) => x.id === id) : null;
   if (it0 && it0.dress && !(CFG.vests && CFG.vests[CFG.dogModelId])) { shopSay('이 강아지는 아직 옷 모양이 없어서 입힐 수 없어요.', true); return; }
-  if (!SHOP.login) { shopSay('로그인하면 입힐 수 있습니다.', true); return; }
+  if (!SHOP.login) { shopSay('화면을 새로 고친 뒤 다시 시도해 주세요.', true); return; }
   shopSay(id ? '입히는 중...' : '벗는 중...');
   shopApi('shop_wear', { id: id, slot: slot }).then((r) => {
     if (!r.ok) { shopSay(r.j.msg || '입히지 못했습니다.', true); return; }

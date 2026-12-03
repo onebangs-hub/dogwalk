@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 49);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 50);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -117,7 +117,7 @@ function settings_defaults()
         'company_name' => '', 'company_ceo' => '', 'company_bizno' => '', 'company_sales_no' => '',
         'company_addr' => '', 'company_tel' => '', 'company_email' => '', 'refund_policy' => '',
         // 포인트
-        'pt_signup' => '1000', 'pt_per_100m' => '2', 'pt_walk_max' => '40', 'pt_daily_first' => '10',
+        'pt_signup' => '1000', 'dev_per_hour' => '30', 'pt_per_100m' => '2', 'pt_walk_max' => '40', 'pt_daily_first' => '10',
         'pt_treat' => '0', 'pt_clean' => '1', 'pt_streak_days' => '7', 'pt_streak_bonus' => '50', 'pt_min_seconds' => '30',
         // 선물 상자: 산책길에 놓이는 상자. 주로 포인트(최소~최대, 적은 쪽이 더 자주), 가끔 상점의 옷·악세서리(gift_item_pct %, gift_item_max = 나올 수 있는 물건의 최고 가격, 0 = 제한 없음)
         'gift_on' => '1', 'gift_count' => '6', 'gift_daily' => '8', 'gift_cool' => '20', 'gift_pt_min' => '2', 'gift_pt_max' => '15', 'gift_item_pct' => '5', 'gift_item_max' => '0',
@@ -253,7 +253,40 @@ function current_user($reload = false)
             if ($cand) { session_regenerate_id(true); $_SESSION['uid'] = $cand['id']; $u = $cand; }
         }
     }
+    if (!$u && !empty($_COOKIE['dw_dev']) && is_string($_COOKIE['dw_dev']) && preg_match('/^[a-f0-9]{64}$/', $_COOKIE['dw_dev'])) {   // 이 기기의 계정 (로그인 없이 기기마다 하나)
+        $r = row('SELECT * FROM dw_remember WHERE token_hash = ? AND expires_at > ?', array(hash('sha256', $_COOKIE['dw_dev']), now()));
+        if ($r) {
+            $cand = row('SELECT * FROM dw_users WHERE id = ? AND status = ?', array($r['user_id'], 'active'));
+            if ($cand) { $_SESSION['uid'] = $cand['id']; $u = $cand; }
+        }
+    }
     return $u;
+}
+/* 기기별 계정: 로그인 없이, 처음 온 기기에 계정을 하나 만들어 쿠키(dw_dev, 5년)로 기억한다.
+   이름(보호자·강아지), 입힌 옷, 포인트, 산책 기록이 모두 이 계정에 쌓인다. 쿠키를 지우면 새 기기로 본다.
+   검색 로봇과 서버 안의 작업에는 만들지 않고, 같은 IP 에서 한 시간에 dev_per_hour 개까지만 만든다. */
+function device_user()
+{
+    $u = current_user();
+    if ($u) { return $u; }
+    if (PHP_SAPI === 'cli' || headers_sent()) { return null; }
+    $ua = ua_info();
+    if ($ua['bot']) { return null; }
+    $ip = isset($_SERVER['REMOTE_ADDR']) ? substr((string)$_SERVER['REMOTE_ADDR'], 0, 45) : '';
+    $cap = (int)setting('dev_per_hour', 30);
+    if ($cap > 0 && (int)val('SELECT COUNT(*) FROM dw_users WHERE reg_ip = ? AND created_at > ?', array($ip, date('Y-m-d H:i:s', time() - 3600))) >= $cap) { return null; }
+    $nick = '보호자' . mt_rand(1000, 9999);
+    q('INSERT INTO dw_users (username, pass_hash, nickname, device, reg_ip, created_at, last_login_at) VALUES (?, ?, ?, 1, ?, ?, ?)',
+        array('dev_' . bin2hex(random_bytes(8)), password_hash(bin2hex(random_bytes(16)), PASSWORD_DEFAULT), $nick, $ip, now(), now()));
+    $uid = (int)db()->lastInsertId();
+    if ((int)setting('pt_signup') > 0) { add_points($uid, (int)setting('pt_signup'), 'signup', '처음 오신 기념 포인트'); }
+    $tok = bin2hex(random_bytes(32));
+    q('INSERT INTO dw_remember (user_id, token_hash, expires_at) VALUES (?, ?, ?)', array($uid, hash('sha256', $tok), date('Y-m-d H:i:s', time() + 5 * 365 * 86400)));
+    setcookie('dw_dev', $tok, time() + 5 * 365 * 86400, base_path(), '', is_https(), true);
+    $_COOKIE['dw_dev'] = $tok;
+    session_regenerate_id(true);
+    $_SESSION['uid'] = $uid;
+    return current_user(true);
 }
 function login_user($user, $keep = false)
 {
@@ -276,21 +309,20 @@ function logout_user()
     $_SESSION = array();
     session_regenerate_id(true);
 }
-function require_login()
+function require_login()                                      // 로그인 대신 이 기기의 계정을 쓴다 (없으면 만든다)
 {
-    $u = current_user();
+    $u = device_user();
     if ($u) { return $u; }
-    if (is_ajax()) { json_out(array('ok' => false, 'msg' => '로그인이 필요합니다.'), 401); }
-    flash('로그인해 주세요.', 'warn');
-    redirect('login.php?next=' . urlencode($_SERVER['REQUEST_URI']));
+    if (is_ajax()) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
+    flash('잠시 뒤 다시 들어와 주세요.', 'warn');
+    redirect('index.php');
 }
 function require_admin()
 {
     $u = current_user();
     if ($u && $u['role'] === 'admin') { return $u; }
     if (is_ajax()) { json_out(array('ok' => false, 'msg' => '관리자만 사용할 수 있습니다.'), 403); }
-    if ($u) { flash('관리자만 들어갈 수 있는 화면입니다.', 'warn'); redirect('index.php'); }
-    flash('관리자 계정으로 로그인해 주세요.', 'warn');
+    flash('관리자 계정으로 로그인해 주세요.', 'warn');                   // 기기 계정으로 들어와 있어도 관리자 로그인 화면으로 보낸다
     redirect('login.php?next=' . urlencode($_SERVER['REQUEST_URI']));
 }
 
@@ -313,7 +345,7 @@ function add_points($uid, $amount, $type, $memo = '')
 }
 function point_types()
 {
-    return array('signup' => '가입 축하', 'walk' => '산책 보상', 'daily' => '오늘 첫 산책', 'streak' => '연속 산책 보너스',
+    return array('signup' => '첫 방문 기념', 'walk' => '산책 보상', 'daily' => '오늘 첫 산책', 'streak' => '연속 산책 보너스',
         'buy' => '모델 구입', 'charge' => '포인트 충전', 'cancel' => '충전 취소', 'admin' => '관리자 지급·차감',
         'vet' => 'AI 동물병원 상담', 'vet_back' => '상담 실패 돌려받음', 'gift' => '선물 상자');
 }

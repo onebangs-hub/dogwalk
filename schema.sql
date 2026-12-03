@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS dw_users (
   kakao_agree TINYINT(1) NOT NULL DEFAULT 0,
   role ENUM('user','admin') NOT NULL DEFAULT 'user',
   status ENUM('active','blocked') NOT NULL DEFAULT 'active',
+  device TINYINT(1) NOT NULL DEFAULT 0,
+  reg_ip VARCHAR(45) NULL,
   points INT NOT NULL DEFAULT 0,
   dog_name VARCHAR(20) NULL,
   dog_model_id INT UNSIGNED NULL,
@@ -23,7 +25,7 @@ CREATE TABLE IF NOT EXISTS dw_users (
   remind_day DATE NULL,
   created_at DATETIME NOT NULL,
   last_login_at DATETIME NULL,
-  UNIQUE KEY uq_username (username)
+  UNIQUE KEY uq_username (username), KEY ix_regip (reg_ip, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS dw_remember (

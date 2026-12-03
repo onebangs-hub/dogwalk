@@ -4,7 +4,7 @@ require_once __DIR__ . '/bootstrap.php';
 
 function page_head($title, $page = '')
 {
-    $u = current_user();
+    $u = device_user();
     if ($page !== '') { track_visit($page); }
     maybe_cron();
     ?>
@@ -29,11 +29,8 @@ function page_head($title, $page = '')
       <a href="<?php echo h(url('photos.php')); ?>">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="<?php echo h(url('story.php')); ?>"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
       <a href="<?php echo h(url('mypage.php')); ?>"><?php echo h($u['nickname']); ?> · <b><?php echo nf($u['points']); ?>P</b></a>
-      <?php if ($u['role'] === 'admin'): ?><a href="<?php echo h(url('admin/')); ?>">관리자</a><?php endif; ?>
-      <form method="post" action="<?php echo h(url('logout.php')); ?>" class="inline"><?php echo csrf_field(); ?><button type="submit" class="linkbtn">로그아웃</button></form>
-    <?php else: ?>
-      <a href="<?php echo h(url('login.php')); ?>">로그인</a>
-      <a class="btn btn-primary sm" href="<?php echo h(url('register.php')); ?>">회원가입</a>
+      <?php if ($u['role'] === 'admin'): ?><a href="<?php echo h(url('admin/')); ?>">관리자</a>
+      <form method="post" action="<?php echo h(url('logout.php')); ?>" class="inline"><?php echo csrf_field(); ?><button type="submit" class="linkbtn">관리자 나가기</button></form><?php endif; ?>
     <?php endif; ?>
   </nav>
 </header>

@@ -7,25 +7,18 @@ if (is_post()) {
     csrf_check();
     $act = post('act');
     if ($act === 'profile') {
-        $nick = cut(post('nickname'), 20); $email = post('email');
+        $nick = cut(post('nickname'), 20);
         $phone = preg_replace('/\D/', '', post('phone')); $agree = $kakao && isset($_POST['kakao_agree']) && strlen($phone) >= 10;
-        if ($nick === '') { flash('닉네임을 적어 주세요.', 'warn'); }
-        elseif ($email === '') { flash('이메일을 적어 주세요. 아이디·비밀번호를 찾을 때 씁니다.', 'warn'); }
-        elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) { flash('이메일 주소를 확인해 주세요.', 'warn'); }
+        if ($nick === '') { flash('보호자 이름을 적어 주세요.', 'warn'); }
         else {
-            q('UPDATE dw_users SET nickname = ?, email = ?, dog_name = ?, phone = ?, kakao_agree = ? WHERE id = ?',
-                array($nick, $email !== '' ? $email : null, cut(post('dog_name'), 12) ?: null, $phone !== '' ? $phone : null, $agree ? 1 : 0, $u['id']));
+            q('UPDATE dw_users SET nickname = ?, dog_name = ?, phone = ?, kakao_agree = ? WHERE id = ?',
+                array($nick, cut(post('dog_name'), 12) ?: null, $phone !== '' ? $phone : null, $agree ? 1 : 0, $u['id']));
             if ($agree && (!$u['kakao_agree'] || $u['phone'] !== $phone)) {
                 require_once __DIR__ . '/inc/notify.php';
                 notify_user($u['id'], 'optin', array('번호' => substr($phone, 0, 3) . '-****-' . substr($phone, -4), '링크' => full_url('mypage.php')));
             }
             flash('저장했습니다.');
         }
-    } elseif ($act === 'password') {
-        $new = isset($_POST['new_password']) ? (string)$_POST['new_password'] : '';
-        if (!password_verify(isset($_POST['cur_password']) ? (string)$_POST['cur_password'] : '', $u['pass_hash'])) { flash('현재 비밀번호가 맞지 않습니다.', 'warn'); }
-        elseif (strlen($new) < 8) { flash('새 비밀번호는 8자 이상으로 정해 주세요.', 'warn'); }
-        else { q('UPDATE dw_users SET pass_hash = ? WHERE id = ?', array(password_hash($new, PASSWORD_DEFAULT), $u['id'])); q('DELETE FROM dw_remember WHERE user_id = ?', array($u['id'])); flash('비밀번호를 바꿨습니다.'); }
     } elseif ($act === 'model') {
         $m = row('SELECT * FROM dw_models WHERE id = ? AND is_active = 1', array((int)post('id')));
         if ($m) {
@@ -90,26 +83,18 @@ page_head('내 정보', 'mypage');
   <?php endforeach; ?>
 </section>
 
-<section class="card two">
+<section class="card">
   <form method="post" class="form">
-    <h2>내 정보</h2>
+    <h2>이름</h2>
+    <p class="muted">이 기기에 저장됩니다. 다른 보호자에게는 보호자 이름과 강아지 이름이 보여요.</p>
     <?php echo csrf_field(); ?><input type="hidden" name="act" value="profile">
-    <label>아이디<input value="<?php echo h($u['username']); ?>" disabled></label>
-    <label>닉네임<input name="nickname" maxlength="20" value="<?php echo h($u['nickname']); ?>" required></label>
+    <label>보호자 이름<input name="nickname" maxlength="20" value="<?php echo h($u['nickname']); ?>" required></label>
     <label>강아지 이름<input name="dog_name" maxlength="12" value="<?php echo h($u['dog_name']); ?>"></label>
-    <label>이메일 <small>(아이디·비밀번호를 찾을 때 씁니다)</small><input type="email" name="email" maxlength="120" value="<?php echo h($u['email']); ?>" required></label>
     <?php if ($kakao): ?>
     <label>휴대폰 번호<input name="phone" maxlength="13" inputmode="numeric" value="<?php echo h($u['phone']); ?>" placeholder="01012345678"></label>
     <label class="check"><input type="checkbox" name="kakao_agree" <?php echo $u['kakao_agree'] ? 'checked' : ''; ?>> 카카오 알림톡으로 산책 알림과 포인트·결제 안내 받기</label>
     <?php else: ?><input type="hidden" name="phone" value="<?php echo h($u['phone']); ?>"><?php endif; ?>
     <button type="submit" class="btn btn-primary">저장</button>
-  </form>
-  <form method="post" class="form">
-    <h2>비밀번호 바꾸기</h2>
-    <?php echo csrf_field(); ?><input type="hidden" name="act" value="password">
-    <label>현재 비밀번호<input type="password" name="cur_password" autocomplete="current-password" required></label>
-    <label>새 비밀번호<input type="password" name="new_password" autocomplete="new-password" placeholder="8자 이상" required></label>
-    <button type="submit" class="btn btn-secondary">바꾸기</button>
   </form>
 </section>
 
