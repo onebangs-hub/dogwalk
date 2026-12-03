@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 46);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 47);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -146,6 +146,8 @@ function settings_defaults()
         // AI 동물병원: 코스마다 길가의 병원 건물. 들어가면 의사 캐릭터와 AI(Claude) 상담. 질문 하나에 포인트를 쓴다
         'vet_on' => '1', 'vet_name' => '멍멍 동물병원', 'vet_cost' => '10', 'vet_daily' => '30', 'vet_key' => '', 'vet_model' => 'claude-sonnet-5-5',
         'vet_endpoint' => 'https://api.anthropic.com/v1/messages', 'vet_keep_days' => '90', 'vet_prompt' => '',
+        // 산책이야기: 칠판 입간판에 붙이는 쪽지. 붙기 전에 AI(동물병원과 같은 API 키)가 심사한다. story_model 을 비우면 동물병원과 같은 모델
+        'story_on' => '1', 'story_name' => '산책이야기', 'story_daily' => '5', 'story_len' => '200', 'story_log_days' => '30', 'story_prompt' => '', 'story_model' => '',
         'mall_name' => '쇼핑몰', 'mall_url' => '', 'mall_note' => '실제 쇼핑몰 상품이에요. 마음에 드는 상품은 [사러 가기] 를 눌러 쇼핑몰에서 구매하세요.',
         'stats_days' => '180', 'cron_key' => '', 'last_cron' => '0', 'schema_ver' => '1',
         // 강아지 털 색 (이름, 색). 회원이 첫 화면에서 고른다
@@ -325,11 +327,11 @@ function vet_prompt_default()
         . "- 반려동물과 관계없는 질문에는 동물병원 상담만 할 수 있다고 정중히 말합니다.";
 }
 /** Claude API 에 묻는다. $msgs = [['role'=>'user'|'assistant','content'=>문자열], ...]. 성공하면 ['text'=>, 'in'=>, 'out'=>], 실패하면 ['err'=>] */
-function vet_call($msgs, $system)
+function vet_call($msgs, $system, $model = '')
 {
     $key = setting('vet_key', '');
     if ($key === '' || !function_exists('curl_init')) { return array('err' => 'nokey'); }
-    $body = json_encode(array('model' => setting('vet_model', 'claude-sonnet-5-5'), 'max_tokens' => 800, 'system' => $system, 'messages' => $msgs), JSON_UNESCAPED_UNICODE);
+    $body = json_encode(array('model' => $model !== '' ? $model : setting('vet_model', 'claude-sonnet-5-5'), 'max_tokens' => 800, 'system' => $system, 'messages' => $msgs), JSON_UNESCAPED_UNICODE);
     // Windows(AutoSet) PHP 는 인증서 묶음(curl.cainfo)이 없어 https 연결이 실패하는 일이 많다 → 함께 넣은 inc/cacert.pem 을 쓴다
     $ca = DW_ROOT . '/inc/cacert.pem';
     $res = false; $code = 0; $cerr = ''; $cno = 0;
@@ -541,7 +543,7 @@ function track_visit($page)
 function page_names()
 {
     return array('index' => '첫 화면', 'walk' => '산책 시작', 'login' => '로그인', 'register' => '회원가입', 'mypage' => '내 정보',
-        'charge' => '포인트 충전', 'history' => '산책 기록', 'find' => '아이디·비밀번호 찾기');
+        'charge' => '포인트 충전', 'history' => '산책 기록', 'find' => '아이디·비밀번호 찾기', 'story' => '산책이야기');
 }
 
 /* ---------- 예약 작업 (접속이 있을 때 5분마다) ---------- */

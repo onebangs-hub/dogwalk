@@ -199,3 +199,32 @@ CREATE TABLE IF NOT EXISTS dw_find (
   created_at DATETIME NOT NULL,
   KEY ix_token (token_hash), KEY ix_email (email, created_at), KEY ix_ip (ip, created_at), KEY ix_user (user_id, kind)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 산책이야기: 칠판에 붙은 쪽지 (status 1 = 공개, 0 = 관리자가 숨김)
+CREATE TABLE IF NOT EXISTS dw_stories (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  nickname VARCHAR(30) NOT NULL,
+  dog_name VARCHAR(20) NOT NULL DEFAULT '',
+  body VARCHAR(600) NOT NULL,
+  photo_path VARCHAR(160) NULL,
+  color TINYINT NOT NULL DEFAULT 0,
+  status TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL,
+  KEY ix_list (status, id), KEY ix_user (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 산책이야기: AI 심사 기록 (통과·거절 이유·토큰)
+CREATE TABLE IF NOT EXISTS dw_story_log (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  body VARCHAR(600) NOT NULL,
+  has_photo TINYINT(1) NOT NULL DEFAULT 0,
+  ok TINYINT(1) NOT NULL DEFAULT 0,
+  why VARCHAR(12) NOT NULL DEFAULT '',
+  detail VARCHAR(300) NOT NULL DEFAULT '',
+  tok_in INT UNSIGNED NOT NULL DEFAULT 0,
+  tok_out INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL,
+  KEY ix_user (user_id, created_at), KEY ix_time (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -7,7 +7,7 @@ if (is_post()) { csrf_check(); }
 function admin_menu()
 {
     return array('index.php' => '대시보드', 'members.php' => '회원관리', 'walks.php' => '산책 기록', 'models.php' => '강아지·보호자', 'points.php' => '포인트',
-        'payments.php' => '결제', 'music.php' => '배경음악', 'scene.php' => '배경·코스', 'ads.php' => '광고판', 'shop.php' => '애견상점', 'dress.php' => '옷 올리기', 'mall.php' => '쇼핑몰 상품', 'cafe.php' => '애견카페', 'vet.php' => 'AI 동물병원', 'kakao.php' => '알림톡', 'push.php' => '푸시 알림',
+        'payments.php' => '결제', 'music.php' => '배경음악', 'scene.php' => '배경·코스', 'ads.php' => '광고판', 'shop.php' => '애견상점', 'dress.php' => '옷 올리기', 'mall.php' => '쇼핑몰 상품', 'cafe.php' => '애견카페', 'vet.php' => 'AI 동물병원', 'story.php' => '산책이야기', 'kakao.php' => '알림톡', 'push.php' => '푸시 알림',
         'stats.php' => '접속 통계', 'languages.php' => '언어(번역)', 'settings.php' => '사이트 설정');
 }
 function admin_head($title, $active, $lead = '')

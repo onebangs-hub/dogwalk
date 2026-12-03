@@ -157,7 +157,14 @@ $needLogin = !$u && setting('guest_play') !== '1';
   <div class="hud-btns">
     <button type="button" id="btnEnd" class="hbtn hbtn-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg><span class="lb">산책 끝내기</span><span class="lb2">한 번 더 누르면 끝나요</span></button>
     <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
+<?php if ($u && setting('story_on', '1') === '1'): ?>
+    <div class="hud-pair">
+      <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
+      <button type="button" id="btnStory" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/><path d="M8.5 9h7M8.5 12.5h4"/></svg><?php echo h(setting('story_name', '산책이야기')); ?></button>
+    </div>
+<?php else: ?>
     <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
+<?php endif; ?>
 <?php if ($js["shop"] !== null): ?>
     <div class="hud-pair">
       <button type="button" id="btnShopGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 4 3.4 6.9l2.1 3.6 2.2-1.3V20h8.6V9.2l2.2 1.3 2.1-3.6L15.8 4a3.9 3.9 0 0 1-7.6 0z"/></svg>상점</button>
@@ -318,6 +325,7 @@ $needLogin = !$u && setting('guest_play') !== '1';
       <?php if ($u): ?>
       <a href="walk.php" class="navlink opt">실제 산책</a>
       <a href="photos.php" class="navlink opt">사진첩</a>
+      <?php if (setting('story_on', '1') === '1'): ?><a href="story.php" class="navlink opt"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
       <a href="mypage.php" class="navlink me"><?php echo h($u['nickname']); ?> · <?php echo nf($u['points']); ?>P</a>
       <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a><?php endif; ?>
       <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">로그아웃</button></form>
@@ -636,6 +644,25 @@ $needLogin = !$u && setting('guest_play') !== '1';
 })();
 </script>
 <?php if ($needLogin): ?><script>document.addEventListener('click', function (e) { var b = e.target.closest('#btnStart, #btnStartNav, #btnStartSat, [data-start]'); if (b) { e.stopImmediatePropagation(); e.preventDefault(); location.href = 'login.php'; } }, true);</script><?php endif; ?>
+<?php if ($u && setting('story_on', '1') === '1'): ?>
+<!-- 산책이야기: 산책을 끊지 않고 칠판(story.php)을 화면 위에 겹쳐 연다 -->
+<div id="storyLayer" class="story-layer hidden">
+  <div class="story-box">
+    <div class="story-bar"><b><?php echo h(setting('story_name', '산책이야기')); ?></b><button type="button" id="storyClose" class="btn">닫기</button></div>
+    <iframe id="storyFrame" title="<?php echo h(setting('story_name', '산책이야기')); ?>"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('btnStory'), L = document.getElementById('storyLayer'), f = document.getElementById('storyFrame');
+  if (!b || !L) return;
+  function close() { L.classList.add('hidden'); b.blur(); }
+  b.addEventListener('click', function () { if (!f.getAttribute('src')) f.src = 'story.php?embed=1'; L.classList.remove('hidden'); });
+  document.getElementById('storyClose').addEventListener('click', close);
+  L.addEventListener('click', function (e) { if (e.target === L) close(); });
+})();
+</script>
+<?php endif; ?>
 <?php echo app_script(); ?>
 <script>window.DOGWALK_CFG = <?php echo json_encode($js, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
 <script type="module" src="<?php echo h(asset('assets/js/game.js')); ?>"></script>

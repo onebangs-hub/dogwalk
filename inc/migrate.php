@@ -1,6 +1,7 @@
 <?php
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
+ *  47: 산책이야기 - 칠판에 붙이는 쪽지(dw_stories)와 AI 심사 기록(dw_story_log)
  *  46: 아이디·비밀번호 찾기 요청 기록과 재설정 링크 (dw_find)
  *  45: 포인트 상점에 루돌프 머리띠 (assets/models/shop/rudolph_band.glb, 모든 강아지가 쓴다)
  *  44: 핏불테리어 모델 등록 (assets/models/pitbull.glb, Tripo 리깅)
@@ -582,6 +583,33 @@ function dw_migrate($from)
             ip VARCHAR(45) NOT NULL DEFAULT '',
             created_at DATETIME NOT NULL,
             KEY ix_token (token_hash), KEY ix_email (email, created_at), KEY ix_ip (ip, created_at), KEY ix_user (user_id, kind)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+    if ($from < 47) {                                  // 산책이야기: 붙은 쪽지, 그리고 심사한 기록(통과·거절 이유·토큰). status 1 = 공개, 0 = 관리자가 숨김
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_stories (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NOT NULL,
+            nickname VARCHAR(30) NOT NULL,
+            dog_name VARCHAR(20) NOT NULL DEFAULT '',
+            body VARCHAR(600) NOT NULL,
+            photo_path VARCHAR(160) NULL,
+            color TINYINT NOT NULL DEFAULT 0,
+            status TINYINT(1) NOT NULL DEFAULT 1,
+            created_at DATETIME NOT NULL,
+            KEY ix_list (status, id), KEY ix_user (user_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_story_log (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NOT NULL,
+            body VARCHAR(600) NOT NULL,
+            has_photo TINYINT(1) NOT NULL DEFAULT 0,
+            ok TINYINT(1) NOT NULL DEFAULT 0,
+            why VARCHAR(12) NOT NULL DEFAULT '',
+            detail VARCHAR(300) NOT NULL DEFAULT '',
+            tok_in INT UNSIGNED NOT NULL DEFAULT 0,
+            tok_out INT UNSIGNED NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL,
+            KEY ix_user (user_id, created_at), KEY ix_time (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
     set_setting('schema_ver', DW_SCHEMA);

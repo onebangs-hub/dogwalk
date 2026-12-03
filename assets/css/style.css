@@ -428,6 +428,11 @@ a.shop-pic { text-decoration: none; cursor: pointer; }
 .shop-note.warn { color: #b5341f; font-weight: 600; }
 .shop-note:empty { display: none; }
 /* AI 동물병원 상담실: 왼쪽 의사 선생님(3D), 오른쪽 상담 */
+.story-layer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 14px; background: rgba(28, 20, 12, .72); }
+.story-box { width: min(1120px, 100%); height: min(92vh, 920px); display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: #f3f0ee; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.story-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px 8px 20px; font-size: 16px; background: var(--white); border-bottom: 1px solid rgba(20, 20, 19, .12); }
+.story-box iframe { flex: 1; width: 100%; border: 0; }
+@media (max-width: 700px), (max-height: 520px) { .story-layer { padding: 0; } .story-box { height: 100%; border-radius: 0; } }
 .vet-layer { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(20, 34, 44, .72); padding: 14px; }
 .vet-box { width: min(1040px, 97vw); height: min(640px, 90vh); display: grid; grid-template-columns: 38% 62%; background: #fbf8f3; border-radius: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); overflow: hidden; }
 .vet-doc { position: relative; background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #e4eef6 55%, #c9dbe8 100%); min-height: 0; }
