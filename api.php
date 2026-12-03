@@ -90,6 +90,14 @@ if ($action === 'save') {
     json_out(array('ok' => true, 'record' => $rec, 'points' => $earned, 'balance' => $bal, 'msg' => $msg));
 }
 
+if ($action === 'online') {                                  // 지금 접속한 사람 수: 화면이 열린 기기가 30초마다 알린다 (70초 안에 알린 기기를 센다)
+    if (ua_info()['bot']) { json_out(array('ok' => true, 'n' => 0)); }
+    session_write_close();
+    $t = time();
+    q('INSERT INTO dw_online (vid, seen) VALUES (?, ?) ON DUPLICATE KEY UPDATE seen = VALUES(seen)', array($gid, $t));
+    if (mt_rand(1, 50) === 1) { q('DELETE FROM dw_online WHERE seen < ?', array($t - 600)); }
+    json_out(array('ok' => true, 'n' => (int)val('SELECT COUNT(*) FROM dw_online WHERE seen > ?', array($t - 70))));
+}
 if ($action === 'dog_name') {                                // 산책을 시작할 때 적은 강아지 이름을 이 기기의 계정에 남긴다
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
     if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }

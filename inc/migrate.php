@@ -1,6 +1,7 @@
 <?php
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
+ *  51: 지금 접속한 사람 수 (dw_online: 기기마다 마지막으로 화면을 연 시각)
  *  50: 로그인 없이 기기마다 계정 - dw_users.device(기기 계정 표시), reg_ip(같은 IP 에서 너무 많이 만들지 않게)
  *  49: 산책길 선물 상자를 연 기록 (dw_gifts)
  *  48: 애견카페 파라솔 의자 - 앉은 자리(dw_presence.seat / seat_at), 대화는 같은 탁자끼리(dw_cafe_chat.tbl)
@@ -633,6 +634,13 @@ function dw_migrate($from)
     if ($from < 50) {                                  // 기기별 계정
         if (!dw_has_column('dw_users', 'device')) { db()->exec("ALTER TABLE dw_users ADD COLUMN device TINYINT(1) NOT NULL DEFAULT 0 AFTER status"); }
         if (!dw_has_column('dw_users', 'reg_ip')) { db()->exec("ALTER TABLE dw_users ADD COLUMN reg_ip VARCHAR(45) NULL AFTER device, ADD KEY ix_regip (reg_ip, created_at)"); }
+    }
+    if ($from < 51) {                                  // 접속 인원: 화면이 열려 있는 동안 30초마다 알린다
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_online (
+            vid CHAR(16) NOT NULL PRIMARY KEY,
+            seen INT UNSIGNED NOT NULL,
+            KEY ix_seen (seen)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
     set_setting('schema_ver', DW_SCHEMA);
 }

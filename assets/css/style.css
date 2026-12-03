@@ -1169,3 +1169,9 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
   #tricks { bottom: 8px; }
   #btnCafeGo { bottom: 10px; }
 }
+
+/* 접속 인원: 산책 화면 위쪽 배너 끝과 첫 화면 메뉴에 붙는다 */
+#hudNext[data-online]:not([data-online=""])::before { content: attr(data-online) ' · '; font-weight: 700; opacity: .85; white-space: nowrap; }
+.nav-online { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .78); color: #1b4a2a; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.nav-online::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3cc46a; box-shadow: 0 0 0 3px rgba(60, 196, 106, .25); }
+.nav-online.hidden { display: none; }

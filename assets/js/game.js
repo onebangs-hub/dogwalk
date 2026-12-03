@@ -5216,7 +5216,7 @@ function heroView() {
 /* ------------------------------------------------------------------ */
 const ghosts = new Map();
 const ghostDepth = new THREE.MeshBasicMaterial({ colorWrite: false });                       // 깊이만 먼저 그려 겹친 부분이 진해지지 않게 한다
-const ghostFill = new THREE.MeshBasicMaterial({ color: 0x3b4553, transparent: true, opacity: 0.4, depthWrite: false, depthFunc: THREE.LessEqualDepth });   // 어두운 회청색 반투명
+const ghostFill = new THREE.MeshBasicMaterial({ color: 0x4a5566, transparent: true, opacity: 0.25, depthWrite: false, depthFunc: THREE.LessEqualDepth });   // 옅은 회청색 반투명
 function ghostPart(parent, geo, x, y, z) {
   const g = new THREE.Group(); g.position.set(x, y, z);
   const a = new THREE.Mesh(geo, ghostDepth), b = new THREE.Mesh(geo, ghostFill);
@@ -6710,11 +6710,25 @@ function cafeDraw(dt, t) {
   if (lampLights.length && lampLights[0].intensity > 0) for (let i = 0; i < lampLights.length; i++) { const p = CAFE_LIGHTS[i % CAFE_LIGHTS.length]; lampLights[i].position.set(p[0], p[1], CAFE_Z + p[2]); }
 }
 
+/* 접속 인원: 화면이 열려 있는 동안 30초마다 서버에 알리고 지금 접속한 기기 수를 받아 위쪽에 보인다 (가상 보호자는 세지 않는다) */
+function onlineShow(n) {
+  const t = n > 0 ? '접속 ' + n + '명' : '';
+  const b = $('hudNext'); if (b) b.dataset.online = t;
+  const nv = $('navOnline'); if (nv) { nv.textContent = t; nv.classList.toggle('hidden', !t); }
+}
+function onlinePing() {
+  if (document.hidden) return;
+  fetch(CFG.api + '?action=online', { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+    .then((r) => r.json()).then((j) => { if (j && j.ok) onlineShow(j.n | 0); }).catch(() => {});
+}
+onlinePing(); setInterval(onlinePing, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) onlinePing(); });
+
 /* ------------------------------------------------------------------ */
 /* 산책길의 가상 보호자: 코스마다 강아지와 함께 걷는 사람들 (CFG.npc)         */
 /* 같은 시간의 다른 보호자처럼 반투명 실루엣으로만 보인다. 관리자가 정한 수     */
-/* (기본 20명)만큼 코스 곳곳에 흩어져 길을 따라 오가고, 가끔 멈춰 강아지가      */
-/* 냄새를 맡게 기다린다. 멀리 있으면 그리지 않는다 (애견카페 안에서는 숨긴다)  */
+/* (기본 20명)만큼 코스 곳곳에 흩어진다. 절반쯤은 길을 따라 오가고, 나머지는     */
+/* 잔디밭·공원을 이리저리 거닐다 멈춰 쉰다. 멀리 있으면 그리지 않는다          */
 /* ------------------------------------------------------------------ */
 const NPC_CFG = CFG.npc && (CFG.npc.count | 0) > 0 ? CFG.npc : null;
 const NPC_NAMES = ['콩이', '보리', '초코', '두부', '감자', '몽이', '코코', '루이', '별이', '쿠키', '밤이', '모카', '호두', '우유', '해피', '사랑이', '토리', '라떼', '구름이', '망고', '단비', '꼬미', '뭉치', '하루', '봄이', '눈송이', '찹쌀이', '까미'];
@@ -6736,17 +6750,38 @@ function npcAt(N, out) {                                       // 지금 자리(
   out.set(N.s, 0, npcBaseZ(N.s) + N.off * N.dir);
   return Math.atan2(N.dir, N.dir * npcSlope(N.s));
 }
+/* 공원 쪽 자리: 한강은 길 건너 잔디밭, 만든 배경은 길 옆(바다 반대쪽), 둘레길은 고리 안쪽. 나무·건물 자리는 피한다 */
+function npcParkPick(N, nearX, nearS, rnd) {
+  for (let tries = 0; tries < 10; tries++) {
+    let x, z;
+    if (NPC_LOOP) {
+      const t = nearS + (rnd() - 0.5) * 0.5, k = 0.5 + rnd() * 0.38, p = WORLD.loopPt(t);
+      x = p[0] * k; z = p[1] * k;
+    } else {
+      x = clamp(nearX + (rnd() - 0.5) * 40, NPC_X0, NPC_X1);
+      if (!WORLD) z = 6.5 + rnd() * 10.5;                        // 한강: 자전거길 너머 잔디밭
+      else z = npcBaseZ(x) + N.pside * (4 + rnd() * 8);
+    }
+    let ok = true;
+    for (let i = 0; i < colliders.length && ok; i++) { const c = colliders[i]; if (Math.hypot(c.x - x, c.z - z) < c.r + 1) ok = false; }
+    if (ok && !WORLD && Math.hypot(HAN_CAFE.x - x, HAN_CAFE.z - z) < 8) ok = false;
+    [shop.site, vet.site].forEach((st) => { if (ok && st && Math.hypot(st.x - x, st.z - z) < 7) ok = false; });
+    if (ok) { N.tx = x; N.tz = z; return; }
+  }
+  N.tx = N.pos.x; N.tz = N.pos.z;                                // 마땅한 자리가 없으면 그 자리에 머문다
+}
 function npcMake(i, rnd) {
   const dogs = NPC_CFG.dogs && NPC_CFG.dogs.length ? NPC_CFG.dogs : [{ h: 0.3 }, { h: 0.4 }, { h: 0.45 }, { h: 0.55 }, { h: 0.62 }];
   const N = {
     name: NPC_NAMES[(i + ((rnd() * 7) | 0)) % NPC_NAMES.length], dogH: dogs[(rnd() * dogs.length) | 0].h || 0.4,
     s: 0, dir: rnd() < 0.5 ? 1 : -1, off: 0.6 + rnd() * 0.35, sp0: 0.95 + rnd() * 0.4, sp: 0, wait: 0, next: 8 + rnd() * 25,
     lead: 0.7 + rnd() * 0.5, side: 0.4 + rnd() * 0.2, pos: new THREE.Vector3(), h: 0, dpos: new THREE.Vector3(), dh: 0,
-    gh: null, o: null,
+    gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
   };
   N.s = NPC_LOOP ? (i + rnd() * 0.6) / NPC_CFG.count * TAU : NPC_X0 + (i + rnd() * 0.6) / NPC_CFG.count * (NPC_X1 - NPC_X0);
   N.h = npcAt(N, N.pos);
-  if (Math.hypot(N.pos.x - START.x, N.pos.z - START.z) < 9) { if (NPC_LOOP) N.s += 0.25; else N.s += N.s + 12 < NPC_X1 ? 12 : -12; N.h = npcAt(N, N.pos); }   // 출발 자리와 겹치지 않게
+  if (N.park) { npcParkPick(N, N.pos.x, N.s, rnd); N.pos.set(N.tx, 0, N.tz); N.wait = rnd() * 6; npcParkPick(N, N.pos.x, N.s, rnd); }
+  else if (Math.hypot(N.pos.x - START.x, N.pos.z - START.z) < 9) { if (NPC_LOOP) N.s += 0.25; else N.s += N.s + 12 < NPC_X1 ? 12 : -12; N.h = npcAt(N, N.pos); }   // 출발 자리와 겹치지 않게
   N.dpos.copy(N.pos); N.dh = N.h;
   N.o = { x: N.pos.x, z: N.pos.z, h: N.h, dx: N.dpos.x, dz: N.dpos.z, dh: N.dh, sit: 0, dogH: N.dogH, dog: N.name };
   return N;
@@ -6769,21 +6804,37 @@ function npcTick(dt, t) {
       N.sp += (N.sp0 - N.sp) * (1 - Math.exp(-3 * dt));
       N.next -= dt; if (N.next <= 0) { N.wait = 2 + Math.random() * 4; N.next = 12 + Math.random() * 30; }
     }
-    if (NPC_LOOP) { const p = WORLD.loopPt(N.s), q = WORLD.loopPt(N.s + 0.01), L = Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.01 || 1; N.s += N.dir * N.sp * dt / L; }
-    else {
-      N.s += N.dir * N.sp * dt * Math.cos(Math.atan(npcSlope(N.s)));
-      if (N.s > NPC_X1) { N.s = NPC_X1; N.dir = -1; } else if (N.s < NPC_X0) { N.s = NPC_X0; N.dir = 1; }
+    let h;
+    if (N.park) {                                              // 공원: 정한 자리까지 걸어가 한참 쉬고, 가까운 다른 자리로 옮긴다
+      const gx = N.tx - N.pos.x, gz = N.tz - N.pos.z, gd = Math.hypot(gx, gz);
+      if (gd < 0.4) {
+        if (N.wait <= 0) { N.wait = 4 + Math.random() * 10; N.next = 99; }
+        if (N.wait < 0.3) npcParkPick(N, N.pos.x, NPC_LOOP ? Math.atan2(N.pos.z / WORLD.pb, N.pos.x / WORLD.pa) : 0, Math.random);
+        _vp1.copy(N.pos); h = N.h;
+      } else {
+        const st = Math.min(gd, N.sp * 0.8 * dt);
+        _vp1.set(N.pos.x + gx / gd * st, 0, N.pos.z + gz / gd * st); h = Math.atan2(gx, gz);
+      }
+    } else {
+      if (NPC_LOOP) { const p = WORLD.loopPt(N.s), q = WORLD.loopPt(N.s + 0.01), L = Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.01 || 1; N.s += N.dir * N.sp * dt / L; }
+      else {
+        N.s += N.dir * N.sp * dt * Math.cos(Math.atan(npcSlope(N.s)));
+        if (N.s > NPC_X1) { N.s = NPC_X1; N.dir = -1; } else if (N.s < NPC_X0) { N.s = NPC_X0; N.dir = 1; }
+      }
+      h = npcAt(N, _vp1);
     }
-    const h = npcAt(N, _vp1);
     const ax = _vp1.x - owner.pos.x, az = _vp1.z - owner.pos.z, ad = Math.hypot(ax, az);
     if (!cafe.inside && ad < 1.5 && ad > 0.01) { _vp1.x += ax / ad * (1.5 - ad); _vp1.z += az / ad * (1.5 - ad); }   // 내 보호자와 부딪히지 않게 비켜 간다
     const k = 1 - Math.exp(-8 * dt);
-    N.pos.lerp(_vp1, k); N.h = lerpAngle(N.h, h, k);
+    if (N.park) N.pos.copy(_vp1); else N.pos.lerp(_vp1, k);
+    N.h = lerpAngle(N.h, h, k);
     // 강아지: 보호자 조금 앞, 비켜 걷는 쪽에서 걷는다
     const fx = Math.sin(N.h), fz = Math.cos(N.h), sd = N.side + Math.sin(t * 0.7 + i) * 0.15;
     const ox = N.dpos.x, oz = N.dpos.z;
-    N.dpos.x += (N.pos.x + fx * N.lead - fz * sd - N.dpos.x) * (1 - Math.exp(-4 * dt));
-    N.dpos.z += (N.pos.z + fz * N.lead + fx * sd - N.dpos.z) * (1 - Math.exp(-4 * dt));
+    let gx2 = N.pos.x + fx * N.lead - fz * sd, gz2 = N.pos.z + fz * N.lead + fx * sd;
+    if (N.park && N.wait > 0) { N.ang += dt * (0.35 + 0.3 * Math.sin(t * 0.3 + i)); const rr = 1.2 + 0.5 * Math.sin(t * 0.5 + i * 2); gx2 = N.pos.x + Math.cos(N.ang) * rr; gz2 = N.pos.z + Math.sin(N.ang) * rr; }   // 쉬는 동안 강아지는 둘레를 맴돈다
+    N.dpos.x += (gx2 - N.dpos.x) * (1 - Math.exp(-4 * dt));
+    N.dpos.z += (gz2 - N.dpos.z) * (1 - Math.exp(-4 * dt));
     if (Math.hypot(N.dpos.x - ox, N.dpos.z - oz) / Math.max(dt, 1e-3) > 0.2) N.dh = lerpAngle(N.dh, Math.atan2(N.dpos.x - ox, N.dpos.z - oz), 1 - Math.exp(-8 * dt));
     const o = N.o; o.x = N.pos.x; o.z = N.pos.z; o.h = N.h; o.dx = N.dpos.x; o.dz = N.dpos.z; o.dh = N.dh;
     // 실루엣: 가까이 있을 때만 만들고 그린다 (다른 보호자 실루엣과 같은 모양·동작)
