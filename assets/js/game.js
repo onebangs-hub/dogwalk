@@ -5336,7 +5336,11 @@ function presenceSend(leave) {
 function updateGhosts(dt) {
   if (!CFG.presence) return;
   const k = 1 - Math.exp(-3 * dt);
-  ghosts.forEach((gh) => {
+  ghosts.forEach((gh) => ghostStep(gh, dt, k));
+}
+/* 실루엣 하나: 받은 자리(gh.to)로 따라가며 팔다리를 흔든다 (다른 보호자, 산책길의 가상 보호자) */
+function ghostStep(gh, dt, k) {
+  {
     const o = gh.to, m = gh.man.position, d = gh.pet.position;
     // 받은 위치로 부드럽게 따라가고, 움직인 만큼 팔다리를 흔든다
     const mx = (o.x - m.x) * k, mz = (o.z - m.z) * k, px = (o.dx - d.x) * k, pz = (o.dz - d.z) * k;
@@ -5356,7 +5360,7 @@ function updateGhosts(dt) {
     gh.dlegs[0].rotation.x = b; gh.dlegs[3].rotation.x = b; gh.dlegs[1].rotation.x = -b; gh.dlegs[2].rotation.x = -b;
     gh.tail.rotation.z = Math.sin(gh.dph * 1.3) * 0.35;
     gh.label.rotation.y = Math.atan2(camera.position.x - d.x, camera.position.z - d.z - bendZ(d.x, d.z)) - gh.pet.rotation.y;   // 화면에 보이는 자리 기준으로 카메라를 본다
-  });
+  }
 }
 // 위치는 화면 그리기와 따로 1초마다 주고받는다. 창이 가려져 화면이 멈춰도 계속 보내므로 다른 회원 화면에서 사라지지 않는다
 if (CFG.login && (CFG.presence || cafe.on)) setInterval(() => { if (game.running) presenceSend(false); }, 1000);
@@ -6706,6 +6710,93 @@ function cafeDraw(dt, t) {
   if (lampLights.length && lampLights[0].intensity > 0) for (let i = 0; i < lampLights.length; i++) { const p = CAFE_LIGHTS[i % CAFE_LIGHTS.length]; lampLights[i].position.set(p[0], p[1], CAFE_Z + p[2]); }
 }
 
+/* ------------------------------------------------------------------ */
+/* 산책길의 가상 보호자: 코스마다 강아지와 함께 걷는 사람들 (CFG.npc)         */
+/* 같은 시간의 다른 보호자처럼 반투명 실루엣으로만 보인다. 관리자가 정한 수     */
+/* (기본 20명)만큼 코스 곳곳에 흩어져 길을 따라 오가고, 가끔 멈춰 강아지가      */
+/* 냄새를 맡게 기다린다. 멀리 있으면 그리지 않는다 (애견카페 안에서는 숨긴다)  */
+/* ------------------------------------------------------------------ */
+const NPC_CFG = CFG.npc && (CFG.npc.count | 0) > 0 ? CFG.npc : null;
+const NPC_NAMES = ['콩이', '보리', '초코', '두부', '감자', '몽이', '코코', '루이', '별이', '쿠키', '밤이', '모카', '호두', '우유', '해피', '사랑이', '토리', '라떼', '구름이', '망고', '단비', '꼬미', '뭉치', '하루', '봄이', '눈송이', '찹쌀이', '까미'];
+const NPC_SEE = 95;                                            // 그리는 거리 (m)
+const npcs = [];
+const _vp1 = new THREE.Vector3();
+/* 길: 한강·곧은 길·굽은 길은 x 를 따라, 둘레길은 각도 t 를 따라 간다 */
+const NPC_LOOP = !!(WORLD && WORLD.loop);
+const NPC_X0 = COURSE.x0 + 10, NPC_X1 = COURSE.x1 - 10;
+function npcBaseZ(x) { return !WORLD ? AUTO_LANE_Z : WORLD.curve ? WORLD.pathZ(x) : 0; }
+function npcSlope(x) { return WORLD && WORLD.curve ? WORLD.pathS(x) : 0; }
+function npcAt(N, out) {                                       // 지금 자리(곧은 좌표)와 가는 방향
+  if (NPC_LOOP) {
+    const p = WORLD.loopPt(N.s), q = WORLD.loopPt(N.s + 0.002);
+    let tx = (q[0] - p[0]) * N.dir, tz = (q[1] - p[1]) * N.dir; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    out.set(p[0] - tz * N.off, 0, p[1] + tx * N.off);         // 가는 방향의 한쪽으로 비켜 걷는다
+    return Math.atan2(tx, tz);
+  }
+  out.set(N.s, 0, npcBaseZ(N.s) + N.off * N.dir);
+  return Math.atan2(N.dir, N.dir * npcSlope(N.s));
+}
+function npcMake(i, rnd) {
+  const dogs = NPC_CFG.dogs && NPC_CFG.dogs.length ? NPC_CFG.dogs : [{ h: 0.3 }, { h: 0.4 }, { h: 0.45 }, { h: 0.55 }, { h: 0.62 }];
+  const N = {
+    name: NPC_NAMES[(i + ((rnd() * 7) | 0)) % NPC_NAMES.length], dogH: dogs[(rnd() * dogs.length) | 0].h || 0.4,
+    s: 0, dir: rnd() < 0.5 ? 1 : -1, off: 0.6 + rnd() * 0.35, sp0: 0.95 + rnd() * 0.4, sp: 0, wait: 0, next: 8 + rnd() * 25,
+    lead: 0.7 + rnd() * 0.5, side: 0.4 + rnd() * 0.2, pos: new THREE.Vector3(), h: 0, dpos: new THREE.Vector3(), dh: 0,
+    gh: null, o: null,
+  };
+  N.s = NPC_LOOP ? (i + rnd() * 0.6) / NPC_CFG.count * TAU : NPC_X0 + (i + rnd() * 0.6) / NPC_CFG.count * (NPC_X1 - NPC_X0);
+  N.h = npcAt(N, N.pos);
+  if (Math.hypot(N.pos.x - START.x, N.pos.z - START.z) < 9) { if (NPC_LOOP) N.s += 0.25; else N.s += N.s + 12 < NPC_X1 ? 12 : -12; N.h = npcAt(N, N.pos); }   // 출발 자리와 겹치지 않게
+  N.dpos.copy(N.pos); N.dh = N.h;
+  N.o = { x: N.pos.x, z: N.pos.z, h: N.h, dx: N.dpos.x, dz: N.dpos.z, dh: N.dh, sit: 0, dogH: N.dogH, dog: N.name };
+  return N;
+}
+function npcGhostDrop(N) {
+  const gh = N.gh; if (!gh) return;
+  gh.label.material.map.dispose(); gh.label.material.dispose(); gh.label.geometry.dispose();
+  if (gh.skinned) gh.skinned.traverse((n) => { if (n.isSkinnedMesh && !n.userData.outline) n.skeleton.dispose(); });
+  scene.remove(gh.man, gh.pet); N.gh = null;
+}
+function npcTick(dt, t) {
+  if (!NPC_CFG) return;
+  if (!npcs.length) { const rnd = seeded(7700 + (NPC_CFG.seed | 0)); for (let i = 0; i < Math.min(60, NPC_CFG.count | 0); i++) npcs.push(npcMake(i, rnd)); }
+  const k3 = 1 - Math.exp(-3 * dt);
+  for (let i = 0; i < npcs.length; i++) {
+    const N = npcs[i];
+    // 걷기: 가끔 멈춰 강아지가 냄새를 맡게 기다리고, 길 끝에서는 돌아선다
+    if (N.wait > 0) { N.wait -= dt; N.sp += (0 - N.sp) * (1 - Math.exp(-6 * dt)); }
+    else {
+      N.sp += (N.sp0 - N.sp) * (1 - Math.exp(-3 * dt));
+      N.next -= dt; if (N.next <= 0) { N.wait = 2 + Math.random() * 4; N.next = 12 + Math.random() * 30; }
+    }
+    if (NPC_LOOP) { const p = WORLD.loopPt(N.s), q = WORLD.loopPt(N.s + 0.01), L = Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.01 || 1; N.s += N.dir * N.sp * dt / L; }
+    else {
+      N.s += N.dir * N.sp * dt * Math.cos(Math.atan(npcSlope(N.s)));
+      if (N.s > NPC_X1) { N.s = NPC_X1; N.dir = -1; } else if (N.s < NPC_X0) { N.s = NPC_X0; N.dir = 1; }
+    }
+    const h = npcAt(N, _vp1);
+    const ax = _vp1.x - owner.pos.x, az = _vp1.z - owner.pos.z, ad = Math.hypot(ax, az);
+    if (!cafe.inside && ad < 1.5 && ad > 0.01) { _vp1.x += ax / ad * (1.5 - ad); _vp1.z += az / ad * (1.5 - ad); }   // 내 보호자와 부딪히지 않게 비켜 간다
+    const k = 1 - Math.exp(-8 * dt);
+    N.pos.lerp(_vp1, k); N.h = lerpAngle(N.h, h, k);
+    // 강아지: 보호자 조금 앞, 비켜 걷는 쪽에서 걷는다
+    const fx = Math.sin(N.h), fz = Math.cos(N.h), sd = N.side + Math.sin(t * 0.7 + i) * 0.15;
+    const ox = N.dpos.x, oz = N.dpos.z;
+    N.dpos.x += (N.pos.x + fx * N.lead - fz * sd - N.dpos.x) * (1 - Math.exp(-4 * dt));
+    N.dpos.z += (N.pos.z + fz * N.lead + fx * sd - N.dpos.z) * (1 - Math.exp(-4 * dt));
+    if (Math.hypot(N.dpos.x - ox, N.dpos.z - oz) / Math.max(dt, 1e-3) > 0.2) N.dh = lerpAngle(N.dh, Math.atan2(N.dpos.x - ox, N.dpos.z - oz), 1 - Math.exp(-8 * dt));
+    const o = N.o; o.x = N.pos.x; o.z = N.pos.z; o.h = N.h; o.dx = N.dpos.x; o.dz = N.dpos.z; o.dh = N.dh;
+    // 실루엣: 가까이 있을 때만 만들고 그린다 (다른 보호자 실루엣과 같은 모양·동작)
+    const near = Math.min(Math.hypot(N.pos.x - camera.position.x, N.pos.z - camera.position.z), Math.hypot(N.pos.x - owner.pos.x, N.pos.z - owner.pos.z));
+    const vis = !cafe.inside && near < NPC_SEE;
+    if (N.gh && !N.gh.skinned && owner.proto) npcGhostDrop(N);  // 보호자 모델을 읽기 전에 만든 단순한 모양은 사람 모양으로 바꾼다
+    if (!N.gh && vis) N.gh = makeGhost(o);
+    if (!N.gh) continue;
+    N.gh.man.visible = N.gh.pet.visible = vis;
+    if (vis) ghostStep(N.gh, dt, k3);
+  }
+}
+
 const clock = new THREE.Clock();
 let elapsed = 0;
 /* 벤치 표시: 가까운 벤치에만 띄우고 살짝 오르내리게 한다 */
@@ -6801,6 +6892,7 @@ function frame() {
   animateDog(dt, elapsed);
   updateLeash();
   updateGhosts(dt);
+  npcTick(dt, elapsed);                                          // 산책길의 가상 보호자
   for (let i = 0; i < treats.length; i++) {
     const t = treats[i];
     t.mesh.rotation.y = elapsed * 1.6 + t.spin;
@@ -6827,4 +6919,4 @@ function frame() {
 frame();
 
 // 자동 점검/디버깅용
-window.__dogwalk = { vet, vetOpen, vetClose, vetSay, vetAsk, scene, camera, game, owner, dog, keys, cam, camTarget, ball, throwBall, doAction, endWalk, setAuto, sound, bark, doTrick, dbg: DBG, ghosts, benches, treats, billboards, wearSet, wearClear, wearDebug, WORN, shop, shopOpen, shopClose, swapModel, CFG, world: WORLD, amb: AMB, giveWater, cafe, cafeEnter, cafeLeave, currentAction, chatLine, freeNext, CAFE_Z };
+window.__dogwalk = { npcs, vet, vetOpen, vetClose, vetSay, vetAsk, scene, camera, game, owner, dog, keys, cam, camTarget, ball, throwBall, doAction, endWalk, setAuto, sound, bark, doTrick, dbg: DBG, ghosts, benches, treats, billboards, wearSet, wearClear, wearDebug, WORN, shop, shopOpen, shopClose, swapModel, CFG, world: WORLD, amb: AMB, giveWater, cafe, cafeEnter, cafeLeave, currentAction, chatLine, freeNext, CAFE_Z };

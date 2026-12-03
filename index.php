@@ -102,6 +102,13 @@ if (setting('cafe_on', '1') === '1') {
 $colors = dog_colors();
 $js['dogColors'] = array();
 foreach ($colors as $c) { $js['dogColors'][] = array('key' => $c[0], 'name' => $c[1], 'hex' => $c[2]); }
+// 산책길의 가상 보호자: 코스마다 npc_count 명이 다른 보호자처럼 반투명 실루엣으로 걷는다 (0 = 끔). 강아지 크기는 등록된 강아지 모델에서 고른다
+$js['npc'] = null;
+if ((int)setting('npc_count', 20) > 0) {
+    $npcD = array();
+    foreach (rows("SELECT height FROM dw_models WHERE kind = 'dog' AND is_active = 1") as $m) { $npcD[] = array('h' => (float)$m['height']); }
+    $js['npc'] = array('count' => min(60, (int)setting('npc_count', 20)), 'dogs' => $npcD, 'seed' => (int)$course['id']);
+}
 $js['dogColor'] = $u && $u['dog_color'] ? $u['dog_color'] : 'none';
 $pick = array('dog' => array(), 'owner' => array());
 $courses = array();

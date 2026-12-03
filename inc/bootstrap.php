@@ -117,7 +117,7 @@ function settings_defaults()
         'company_name' => '', 'company_ceo' => '', 'company_bizno' => '', 'company_sales_no' => '',
         'company_addr' => '', 'company_tel' => '', 'company_email' => '', 'refund_policy' => '',
         // 포인트
-        'pt_signup' => '1000', 'dev_per_hour' => '30', 'pt_per_100m' => '2', 'pt_walk_max' => '40', 'pt_daily_first' => '10',
+        'pt_signup' => '1000', 'dev_per_hour' => '30', 'npc_count' => '20', 'pt_per_100m' => '2', 'pt_walk_max' => '40', 'pt_daily_first' => '10',
         'pt_treat' => '0', 'pt_clean' => '1', 'pt_streak_days' => '7', 'pt_streak_bonus' => '50', 'pt_min_seconds' => '30',
         // 선물 상자: 산책길에 놓이는 상자. 주로 포인트(최소~최대, 적은 쪽이 더 자주), 가끔 상점의 옷·악세서리(gift_item_pct %, gift_item_max = 나올 수 있는 물건의 최고 가격, 0 = 제한 없음)
         'gift_on' => '1', 'gift_count' => '6', 'gift_daily' => '8', 'gift_cool' => '20', 'gift_pt_min' => '2', 'gift_pt_max' => '15', 'gift_item_pct' => '5', 'gift_item_max' => '0',

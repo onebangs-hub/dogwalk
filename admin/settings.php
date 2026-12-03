@@ -21,6 +21,9 @@ if (is_post()) {
             }
         }
         flash('앱 설치 설정을 저장했습니다.');
+    } elseif ($act === 'npc') {
+        save_settings_from_post(array('npc_count' => array('int', 0, 60)));
+        flash('가상 보호자 수를 저장했습니다.');
     } elseif ($act === 'mail') {
         save_settings_from_post(array('smtp_host' => array('text', 100), 'smtp_port' => array('int', 1, 65535), 'smtp_secure' => array('enum', array('ssl', 'tls', 'none')),
             'smtp_user' => array('text', 120), 'mail_from' => array('text', 120), 'mail_from_name' => array('text', 40), 'site_url' => array('text', 120)));
@@ -77,6 +80,10 @@ $in = function ($k, $label, $hint = '', $max = 200) use ($S) { echo '<label>' . 
       <label>주제 색<input type="color" name="pwa_theme" value="<?php echo h($S['pwa_theme']); ?>"></label><label>시작 화면 배경색<input type="color" name="pwa_bg" value="<?php echo h($S['pwa_bg']); ?>"></label></div>
     <div class="row"><label>아이콘 192px <small>PNG</small><input type="file" name="icon192" accept="image/png"></label><label>아이콘 512px <small>PNG</small><input type="file" name="icon512" accept="image/png"></label>
       <div><img src="<?php echo h(asset('assets/img/icon-192.png')); ?>" alt="" width="64" height="64" style="border-radius:14px;border:1px solid #e3e7ec"></div></div>
+    <div><button class="b pri">저장</button></div></form></div>
+<div class="card"><h2>산책길의 가상 보호자 <small class="hint">코스마다 강아지와 함께 걷는 사람들</small></h2>
+  <form method="post" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="npc">
+    <label>사람 수 <small>0 = 끔 · 최대 60 · 다른 보호자처럼 반투명 실루엣으로 코스 곳곳을 걷습니다</small><input type="number" name="npc_count" min="0" max="60" value="<?php echo h($S['npc_count']); ?>"></label>
     <div><button class="b pri">저장</button></div></form></div>
 <div class="card"><h2>서버 점검</h2>
   <ul class="check-list"><?php foreach ($env as $c): ?><li><span><?php echo h($c[0]); ?></span><span><?php echo badge($c[1] ? '확인' : '점검', $c[1] ? 'ok' : 'no'); ?></span><span><?php echo h($c[2]); ?></span></li><?php endforeach; ?></ul>
