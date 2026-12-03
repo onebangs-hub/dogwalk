@@ -1,6 +1,7 @@
 <?php
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
+ *  48: 애견카페 파라솔 의자 - 앉은 자리(dw_presence.seat / seat_at), 대화는 같은 탁자끼리(dw_cafe_chat.tbl)
  *  47: 산책이야기 - 칠판에 붙이는 쪽지(dw_stories)와 AI 심사 기록(dw_story_log)
  *  46: 아이디·비밀번호 찾기 요청 기록과 재설정 링크 (dw_find)
  *  45: 포인트 상점에 루돌프 머리띠 (assets/models/shop/rudolph_band.glb, 모든 강아지가 쓴다)
@@ -611,6 +612,10 @@ function dw_migrate($from)
             created_at DATETIME NOT NULL,
             KEY ix_user (user_id, created_at), KEY ix_time (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+    if ($from < 48) {                                  // 애견카페 파라솔 의자: 앉은 의자(1~12, 0 = 서 있음)와 앉은 때. 대화는 탁자(1~4)별로 나눈다
+        if (!dw_has_column('dw_presence', 'seat')) { db()->exec('ALTER TABLE dw_presence ADD COLUMN seat TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN seat_at INT UNSIGNED NOT NULL DEFAULT 0'); }
+        if (!dw_has_column('dw_cafe_chat', 'tbl')) { db()->exec('ALTER TABLE dw_cafe_chat ADD COLUMN tbl TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD KEY ix_tbl (room, tbl, id)'); }
     }
     set_setting('schema_ver', DW_SCHEMA);
 }

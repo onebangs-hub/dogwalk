@@ -216,7 +216,7 @@ $needLogin = !$u && setting('guest_play') !== '1';
     <div class="chat-box" id="chatBox">
       <div class="chat-head"><b id="cafeTitle">애견카페</b><span id="cafeCount"></span></div>
       <div class="chat-log" id="chatLog" aria-live="polite"></div>
-      <form id="chatForm" autocomplete="off"><input type="text" id="chatInput" maxlength="80" placeholder="보호자들과 이야기해 보세요" enterkeyhint="send" aria-label="대화 입력"><button type="submit" class="hbtn hbtn-go">보내기</button></form>
+      <form id="chatForm" autocomplete="off"><input type="text" id="chatInput" maxlength="80" placeholder="같은 탁자의 보호자와 이야기해 보세요" enterkeyhint="send" aria-label="대화 입력"><button type="submit" class="hbtn hbtn-go">보내기</button></form>
       <p class="chat-note hidden" id="chatNote"></p>
     </div>
   </div>

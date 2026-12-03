@@ -363,7 +363,7 @@ const WORLD = CFG.world && CFG.world.type === 'custom' ? CFG.world : null;
    산책 코스의 어떤 것과도 겹치지 않는 빈 쪽(바다가 남쪽이면 북쪽)에 둔다. 너무 멀면 뼈대 모델의 그림자가 거칠어지므로 1.3km 만 떨어뜨린다 */
 const CAFE_Z = WORLD && WORLD.sea === 'south' ? -1300 : 1300, CAFE_R = 400;
 const inYard = (z) => Math.abs(z - CAFE_Z) < CAFE_R;
-const cafe = { on: !!CFG.cafe, site: null, inside: false, busy: false, ready: null, group: null, npcs: [], others: new Map(), last: -1, seen: {}, synced: false, lampI: 0, says: [] };
+const cafe = { on: !!CFG.cafe, site: null, inside: false, busy: false, ready: null, group: null, npcs: [], others: new Map(), last: -1, seen: {}, synced: false, lampI: 0, says: [], seat: 0 };
 const SHOP = CFG.shop || null;                           // 애견상점 (관리자 > 애견상점)
 const VET = CFG.vet || null;                             // AI 동물병원 (관리자 > AI 동물병원)
 const vet = { on: !!VET, site: null, group: null, markIn: null, cols: [], told: false, enter: false, open: false, sid: '', busy: false, talkUntil: 0, think: false, doc: null };
@@ -3487,6 +3487,9 @@ function currentAction() {
   if (cafe.inside) {                                          // 애견카페 안: 나가기, 쓰다듬기, 부르기
     if (cafe.busy) return null;
     if (owner.pos.z - CAFE_Z < -9.3) return { type: 'cafeOut', label: '카페에서 나가기' };
+    if (owner.sitting) return { type: 'stand', label: '일어나기' };
+    const seat = cafeSeatNear();                              // 파라솔 의자 곁: 앉으면 같은 탁자의 보호자와 대화할 수 있다
+    if (seat) return { type: 'cafeSit', label: '의자에 앉기', ref: seat };
     const d = Math.hypot(dog.pos.x - owner.pos.x, dog.pos.z - owner.pos.z), F = dog.free;
     if (dog.state === 'free' && dog.petCool <= 0 && d < 1.6 && owner.speed < 0.3 && dog.speed < 0.6 && !dog.drinking) return { type: 'pet', label: '쓰다듬기' };
     if (dog.state === 'free' && F && F.mode !== 'come' && F.mode !== 'stay' && d > 2.5) return { type: 'call', label: game.name + ' 부르기' };
@@ -3515,6 +3518,7 @@ function doAction() {
   const a = currentAction();
   if (!a) return;
   if (a.type === 'stand') { standUp(); return; }
+  if (a.type === 'cafeSit') { cafeSit(a.ref); return; }
   if (a.type === 'cafeIn') { cafeEnter(); return; }
   if (a.type === 'shopIn') { shopEnter(); return; }
   if (a.type === 'vetIn') { vetEnter(); return; }
@@ -3592,10 +3596,11 @@ function lapSound() {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
   src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(t); src.stop(t + 0.1);
 }
-function standUp() {
+function standUp(lost) {
   if (!owner.sitting) return;
   const b = owner.bench;
   owner.sitting = false; owner.bench = null;
+  if (b && b.stool) { cafeUnsit(b, lost === true); return; }     // 애견카페의 파라솔 의자
   if (b) owner.pos.set(b.x + Math.sin(b.heading) * 1.5, 0, b.z + Math.cos(b.heading) * 1.5);   // 의자 앞쪽(트인 쪽)으로 일어선다
   if (dog.state === 'rest') dog.state = 'follow';
 }
@@ -5227,7 +5232,7 @@ function clearGhosts() { Array.from(ghosts.keys()).forEach(dropGhost); }
 let presenceBusy = 0;
 function presenceSend(leave) {
   // 앞선 요청이 5초 넘게 답이 없으면 기다리지 않고 다시 보낸다 (한 번 막히면 실루엣이 끊기므로)
-  const inCafe = cafe.inside, zo = inCafe ? CAFE_Z : 0;       // 카페 안의 자리는 뒤뜰 기준으로 보낸다
+  const inCafe = cafe.inside, zo = inCafe ? CAFE_Z : 0, sentSeat = cafe.seat;       // 카페 안의 자리는 뒤뜰 기준으로 보낸다
   if (!CFG.login || !(CFG.presence || cafe.on) || (!leave && !CFG.presence && !inCafe) || (!leave && presenceBusy && performance.now() - presenceBusy < 5000)) return;
   presenceBusy = performance.now();
   const body = leave ? { leave: 1 } : { x: +owner.pos.x.toFixed(2), z: +(owner.pos.z - zo).toFixed(2), h: +(((owner.heading % TAU) + TAU) % TAU).toFixed(2),
@@ -5235,13 +5240,14 @@ function presenceSend(leave) {
   if (inCafe && !leave) {
     const F = dog.free, ps = F && dog.state === 'free' ? F.pose : dog.state === 'pet' ? 'rest' : null;
     body.cafe = 1; body.since = cafe.last; body.pose = dog.drinking ? 3 : ps === 'sniff' ? 2 : ps ? 1 : 0;
+    body.seat = cafe.seat;                                    // 앉은 파라솔 의자 (0 = 서 있음)
   }
   fetch(CFG.api + '?action=presence', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body), keepalive: !!leave })
     .then((r) => r.json()).then((j) => {
       presenceBusy = 0;
       if (leave || !j || !j.ok || !game.running) return;
       if ((j.cafe ? 1 : 0) !== (cafe.inside ? 1 : 0) || inCafe !== cafe.inside) return;   // 그사이 카페를 드나들었으면 버린다
-      if (cafe.inside) { cafeSync(j); return; }
+      if (cafe.inside) { cafeSync(j, sentSeat); return; }
       const seen = {};
       (j.others || []).forEach((o) => {
         seen[o.id] = 1;
@@ -5372,6 +5378,50 @@ const CAFE_COLS = [
 ].map((c) => ({ x: c[0], z: CAFE_Z + c[1], r: c[2], own: !!c[3] }));
 CAFE_HURDLES.forEach((u) => [-0.62, 0.62].forEach((d) => CAFE_COLS.push({ x: u, z: CAFE_Z + CAFE_HURDLE_V + d, r: 0.12, own: true })));
 for (let i = 0; i < 6; i++) CAFE_COLS.push({ x: 7.3 - 1.8 + i * 0.72, z: CAFE_Z - 3.3, r: 0.1, own: false });   // 지그재그 막대
+/* 파라솔 탁자 넷과 둥근 의자 열둘 (탁자마다 셋, 마당 모델 yard.glb 에 놓인 자리). 의자 번호 1~12, 탁자 번호 1~4.
+   보호자가 의자에 앉으면 같은 탁자에 앉은 보호자끼리만 대화한다 (서 있으면 대화하지 못한다). heading: 탁자를 바라보는 방향 */
+const CAFE_TABLES = [[-9.2, -6.0], [-5.4, -6.5], [5.6, -6.5], [9.4, -6.0]];
+const CAFE_SEATS = [[-10.17, -6.30], [-8.97, -5.01], [-8.45, -6.69], [-5.25, -7.51], [-6.35, -6.13], [-4.60, -5.87], [5.55, -7.52], [4.74, -5.95], [6.51, -6.03], [8.40, -6.22], [9.71, -5.03], [10.09, -6.75]]
+  .map((s, i) => { const t = CAFE_TABLES[i / 3 | 0]; return { id: i + 1, table: (i / 3 | 0) + 1, x: s[0], z: CAFE_Z + s[1], heading: Math.atan2(t[0] - s[0], t[1] - s[1]), stool: true }; });
+const SEAT_NEAR = 1.6;                                        // 탁자 둘레에 막혀 의자까지 0.5m 쯤 남으므로 넉넉히 잡는다
+function cafeSeatTaken(id) { let hit = false; cafe.others.forEach((O) => { if (O.to && O.to.seat === id) hit = true; }); return hit; }
+function cafeSeatNear() {                                     // 앉을 수 있는 가장 가까운 빈 의자
+  let best = null, bd = SEAT_NEAR;
+  for (let i = 0; i < CAFE_SEATS.length; i++) {
+    const s = CAFE_SEATS[i], d = Math.hypot(s.x - owner.pos.x, s.z - owner.pos.z);
+    if (d < bd && !cafeSeatTaken(s.id)) { bd = d; best = s; }
+  }
+  return best;
+}
+function cafeTableMates(table) { const l = []; cafe.others.forEach((O) => { if (O.to && O.to.seat && Math.ceil(O.to.seat / 3) === table) l.push(O.name + '님'); }); return l; }
+/* 대화 칸: 의자에 앉아 있을 때만 쓸 수 있다 */
+function cafeChatMode() {
+  const can = !!CFG.cafe.chat, on = can && cafe.seat > 0;
+  show('chatForm', on); show('chatNote', !on); $('chatBox').classList.toggle('guest', !on);
+  $('chatNote').textContent = !CFG.login ? '로그인하면 다른 보호자를 만나고 대화할 수 있습니다.' : !can ? '지금은 대화를 쓸 수 없습니다.' : '파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있어요.';
+  if (!on && document.activeElement === $('chatInput')) $('chatInput').blur();
+}
+function cafeSit(s) {
+  if (!cafe.inside || cafe.busy || owner.sitting || !s) return;
+  if (cafeSeatTaken(s.id)) { toast('다른 보호자가 앉아 있는 자리예요.'); return; }
+  owner.sitting = true; owner.bench = s; cafe.seat = s.id;
+  owner.pos.set(s.x - Math.sin(s.heading) * 0.05, 0, s.z - Math.cos(s.heading) * 0.05); owner.heading = s.heading; owner.speed = 0;   // 엉덩이가 둥근 의자 한가운데에 오는 자리 (탁자를 보고 앉는다)
+  cafe.last = -1;                                             // 앉기 전에 오간 이야기는 받지 않는다
+  cafeChatMode(); actMenu(false);
+  const mates = cafeTableMates(s.table);
+  chatLine({ sys: 1, msg: s.table + '번 탁자에 앉았어요. ' + (CFG.cafe.chat ? (mates.length ? mates.join(', ') + '과 이야기할 수 있어요.' : '같은 탁자에 앉는 보호자와 이야기할 수 있어요.') : '') });
+  presenceSend(false);
+}
+/* 의자에서 일어난다 (standUp 에서 부른다). lost: 같은 자리에 다른 보호자가 먼저 앉았을 때 */
+function cafeUnsit(b, lost) {
+  owner.pos.set(b.x - Math.sin(b.heading) * 0.75, 0, b.z - Math.cos(b.heading) * 0.75);     // 탁자 반대쪽으로 일어선다
+  cafeCollide(owner.pos, 0.35, false);
+  cafe.seat = 0; cafe.last = -1;
+  if (!cafe.inside) return;
+  cafeChatMode();
+  chatLine({ sys: 1, msg: lost ? '다른 보호자가 먼저 앉은 자리예요. 다른 의자에 앉아 주세요.' : '자리에서 일어났어요.' });
+  presenceSend(false);
+}
 
 function cafeCollide(pos, radius, dogLike) {
   for (let i = 0; i < CAFE_COLS.length; i++) {
@@ -6402,17 +6452,26 @@ function cafeOthers(dt) {
     D.heading = lerpAngle(D.heading, dsp > 0.4 ? Math.atan2(O.dv[0], O.dv[1]) : o.dh, 1 - Math.exp(-9 * dt));
     D.speed += (dsp - D.speed) * (1 - Math.exp(-8 * dt)); D.phase += D.speed * dt * 9;
     D.free.pose = D.speed > 0.4 ? null : o.pose === 1 ? 'rest' : o.pose === 2 ? 'sniff' : null; D.drinking = o.pose === 3 && D.speed < 0.4;
-    if (O.anim) O.anim.update(dt, O.sp, false);
-    else if (O.legs) { O.ph += dt * (3 + O.sp * 3.2); const a = clamp(O.sp * 0.4, 0, 0.75) * Math.sin(O.ph); O.legs[0].rotation.x = a; O.legs[1].rotation.x = -a; O.arms[0].rotation.x = -a * 0.8; O.arms[1].rotation.x = a * 0.8; }
+    const seated = !!o.seat && O.ml <= 0;                      // 파라솔 의자에 앉은 보호자
+    if (O.anim) O.anim.update(dt, O.sp, seated);
+    else if (O.legs && seated) { O.legs[0].rotation.x = O.legs[1].rotation.x = -Math.PI / 2; O.arms[0].rotation.x = O.arms[1].rotation.x = 0; O.man.position.y = -0.36; }
+    else if (O.legs) { O.man.position.y = 0; O.ph += dt * (3 + O.sp * 3.2); const a = clamp(O.sp * 0.4, 0, 0.75) * Math.sin(O.ph); O.legs[0].rotation.x = a; O.legs[1].rotation.x = -a; O.arms[0].rotation.x = -a * 0.8; O.arms[1].rotation.x = a * 0.8; }
   });
 }
 /* 서버에서 받은 카페 소식: 다른 회원의 위치와 새 대화 */
-function cafeSync(j) {
-  const seen = {};
+function cafeSync(j, sentSeat) {
+  const seen = {}, myTable = cafe.seat ? Math.ceil(cafe.seat / 3) : 0;
+  // 내가 보낸 자리를 서버가 받아 주지 않았다 = 같은 의자에 다른 보호자가 먼저 앉았다
+  if (sentSeat > 0 && sentSeat === cafe.seat && j.seat === 0 && owner.sitting) standUp(true);
   (j.others || []).forEach((o) => {
     seen[o.id] = 1;
     let O = cafe.others.get(o.id);
+    const was = O && O.to && O.to.seat ? Math.ceil(O.to.seat / 3) : 0, now = o.seat ? Math.ceil(o.seat / 3) : 0;
     if (!O) { O = otherNew(o); cafe.others.set(o.id, O); if (cafe.synced) chatLine({ sys: 1, msg: O.name + '님이 ' + withWa(o.dog || '강아지') + ' 들어왔어요.' }); }
+    else if (myTable && cafe.seat && was !== now) {           // 같은 탁자에 누가 앉거나 일어났다
+      if (now === myTable) chatLine({ sys: 1, msg: O.name + '님이 같은 탁자에 앉았어요.' });
+      else if (was === myTable) chatLine({ sys: 1, msg: O.name + '님이 자리에서 일어났어요.' });
+    }
     otherTake(O, o);
   });
   Array.from(cafe.others.keys()).forEach((id) => { if (!seen[id]) { chatLine({ sys: 1, msg: cafe.others.get(id).name + '님이 나갔어요.' }); otherDrop(id); } });
@@ -6449,7 +6508,7 @@ function cafeSay(who, text) {
 }
 function chatSend() {
   const el = $('chatInput'), text = el.value.trim().slice(0, 80);
-  if (!text || !cafe.inside || !CFG.cafe.chat || chat.busy) return;
+  if (!text || !cafe.inside || !CFG.cafe.chat || !cafe.seat || chat.busy) return;
   chat.busy = true; el.value = '';
   fetch(CFG.api + '?action=cafe_say', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ msg: text }) })
     .then((r) => r.json()).then((j) => {
@@ -6479,7 +6538,7 @@ function cafeEnter() {
     if (game.auto) { game.auto = false; $('btnAuto').classList.remove('on'); $('btnAutoPad').classList.remove('on'); $('btnAuto').textContent = '자동 걷기'; }
     if (ball.active) { ball.active = false; ball.held = false; ball.mesh.visible = false; }
     clearGhosts();
-    cafe.inside = true; cafe.synced = false; cafe.last = -1; cafe.seen = {};
+    cafe.inside = true; cafe.synced = false; cafe.last = -1; cafe.seen = {}; cafe.seat = 0;
     cafeMarkShow(cafe.markIn, false); cafeMarkShow(cafe.markOut, true);
     owner.pos.set(0, 0, CAFE_Z - 2.6); owner.heading = 0; owner.speed = 0; owner.crouch = 0; owner.crouchWant = false;
     dog.pos.set(1.0, 0, CAFE_Z - 1.6); dog.heading = 0; dog.tension = 0; dog.leashLen = CFG.leash; dog.treat = null; dog.drinking = false; dog.jumpY = 0;
@@ -6490,10 +6549,10 @@ function cafeEnter() {
     sun.shadow.bias = -0.0016; sun.shadow.normalBias = 0.02;      // 먼 자리라 그림자 계산에 여유를 준다
     $('hud').classList.add('cafe'); show('cafeBox', true);
     $('cafeTitle').textContent = CFG.cafe.name; $('cafeCount').textContent = '지금은 나 혼자'; $('chatLog').textContent = '';
-    show('chatForm', !!CFG.cafe.chat); show('chatNote', !CFG.cafe.chat); $('chatBox').classList.toggle('guest', !CFG.cafe.chat);
-    $('chatNote').textContent = CFG.login ? '지금은 대화를 쓸 수 없습니다.' : '로그인하면 다른 보호자를 만나고 대화할 수 있습니다.';
+    cafeChatMode();
     chatOpen(window.innerWidth >= 900 && window.innerHeight >= 560);
     chatLine({ sys: 1, msg: CFG.cafe.name + '에 들어왔어요. 목줄을 풀어 주었습니다.' });
+    if (CFG.cafe.chat) chatLine({ sys: 1, msg: '파라솔 의자 곁에서 [행동]을 누르면 앉아서 같은 탁자의 보호자와 이야기할 수 있어요.' });
     lastHint = '-';
     updateCamera(0, true); presenceSend(false);
     toast(game.name + '의 목줄을 풀어 주었어요. 마음껏 뛰어놀아요!');
@@ -6502,7 +6561,8 @@ function cafeEnter() {
 }
 /* 카페 안의 것을 정리한다 (나갈 때, 산책을 끝낼 때) */
 function cafeClear() {
-  cafe.inside = false; cafe.synced = false;
+  cafe.inside = false; cafe.synced = false; cafe.seat = 0;
+  if (owner.sitting && owner.bench && owner.bench.stool) { owner.sitting = false; owner.bench = null; }   // 파라솔 의자에 앉은 채 나갈 때
   cafeMarkShow(cafe.markIn, true); cafeMarkShow(cafe.markOut, false);
   Array.from(cafe.others.keys()).forEach(otherDrop);
   cafe.npcs.forEach((D) => { D.group.visible = false; D.tag.visible = false; });
@@ -6564,10 +6624,10 @@ function cafeDraw(dt, t) {
   cafe.others.forEach((O) => {
     const D = O.dog, m = O.man.position;
     animateDog(dt, t, D); D.tag.visible = !!(D.model || D.parts); D.tag.position.set(D.pos.x, D.H + 0.16, D.pos.z);
-    O.tag.position.set(m.x, O.H + 0.14, m.z);
+    O.tag.position.set(m.x, O.H + 0.14 - (O.to && O.to.seat ? 0.36 : 0), m.z);
     if (O.say) { O.sayT -= dt; O.say.position.set(m.x, O.H + 0.5, m.z); O.say.material.opacity = clamp(O.sayT * 2, 0, 1); if (O.sayT <= 0) { tagDrop(O.say); O.say = null; } }
   });
-  if (cafe.say) { cafe.sayT -= dt; cafe.say.position.set(owner.pos.x, CFG.ownerHeight + 0.22 - owner.crouch * 0.5, owner.pos.z); cafe.say.material.opacity = clamp(cafe.sayT * 2, 0, 1); if (cafe.sayT <= 0) { tagDrop(cafe.say); cafe.say = null; } }
+  if (cafe.say) { cafe.sayT -= dt; cafe.say.position.set(owner.pos.x, CFG.ownerHeight + 0.22 - owner.crouch * 0.5 - (owner.sitting ? 0.36 : 0), owner.pos.z); cafe.say.material.opacity = clamp(cafe.sayT * 2, 0, 1); if (cafe.sayT <= 0) { tagDrop(cafe.say); cafe.say = null; } }
   if (lampLights.length && lampLights[0].intensity > 0) for (let i = 0; i < lampLights.length; i++) { const p = CAFE_LIGHTS[i % CAFE_LIGHTS.length]; lampLights[i].position.set(p[0], p[1], CAFE_Z + p[2]); }
 }
 

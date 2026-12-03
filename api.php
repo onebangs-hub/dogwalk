@@ -151,10 +151,18 @@ if ($action === 'presence') {    // 같은 코스를 걷는(또는 같은 애견
     $cid = isset($course['bg_type']) && $course['bg_type'] === 'custom' ? (int)$course['id'] : 0; $t = time();
     // 강아지 이름(산책 시작 때 지은 이름): 다른 회원 화면의 이름표에 쓴다. 꺾쇠와 제어 문자는 빼고 12자까지
     $dn = isset($in['nm']) && is_string($in['nm']) ? mb_substr(trim(preg_replace('/[\x00-\x1F<>]/u', '', $in['nm'])), 0, 12) : '';
-    q('REPLACE INTO dw_presence (user_id, course_id, x, z, h, dx, dz, dh, sit, cafe, pose, dog_name, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($u['id'], $cid,
+    // 파라솔 의자(1~12): 먼저 앉은 사람이 임자. 같은 의자에 둘이 앉으려 하면 늦은 쪽은 앉지 못한다 (응답의 seat 가 0)
+    $seat = $cafe ? num_in($in, 'seat', 0, 12) : 0; $seatAt = 0;
+    if ($seat > 0) {
+        $mine = row('SELECT seat, seat_at FROM dw_presence WHERE user_id = ?', array($u['id']));
+        $seatAt = $mine && (int)$mine['seat'] === $seat && (int)$mine['seat_at'] > 0 ? (int)$mine['seat_at'] : $t;
+        $rival = row('SELECT user_id, seat_at FROM dw_presence WHERE course_id = ? AND cafe = 1 AND seat = ? AND user_id <> ? AND updated_at >= ? ORDER BY seat_at, user_id LIMIT 1', array($cid, $seat, $u['id'], $t - 20));
+        if ($rival && ((int)$rival['seat_at'] < $seatAt || ((int)$rival['seat_at'] === $seatAt && (int)$rival['user_id'] < (int)$u['id']))) { $seat = 0; $seatAt = 0; }
+    }
+    q('REPLACE INTO dw_presence (user_id, course_id, x, z, h, dx, dz, dh, sit, cafe, pose, dog_name, seat, seat_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($u['id'], $cid,
         num_in($in, 'x', -2000, 2000, false), num_in($in, 'z', -2000, 2000, false), round(max(-10, min(10, isset($in['h']) && is_numeric($in['h']) ? $in['h'] + 0 : 0)), 2),
         num_in($in, 'dx', -2000, 2000, false), num_in($in, 'dz', -2000, 2000, false), round(max(-10, min(10, isset($in['dh']) && is_numeric($in['dh']) ? $in['dh'] + 0 : 0)), 2),
-        empty($in['sit']) ? 0 : 1, $cafe, num_in($in, 'pose', 0, 9), (string)$dn, $t));
+        empty($in['sit']) ? 0 : 1, $cafe, num_in($in, 'pose', 0, 9), (string)$dn, $seat, $seatAt, $t));
     if (mt_rand(1, 60) === 1) { q('DELETE FROM dw_presence WHERE updated_at < ?', array($t - 120)); }
     $others = array();
     $sql = 'SELECT p.*, us.nickname, us.role, us.dog_model_id, us.owner_model_id, us.dog_color, COALESCE(m.height, 0.4) dog_h FROM dw_presence p JOIN dw_users us ON us.id = p.user_id LEFT JOIN dw_models m ON m.id = us.dog_model_id AND m.kind = \'dog\''
@@ -162,23 +170,23 @@ if ($action === 'presence') {    // 같은 코스를 걷는(또는 같은 애견
     foreach (rows($sql, array($cid, $cafe, $u['id'], $t - 20)) as $p) {
         $o = array('id' => (int)$p['user_id'], 'name' => $p['nickname'], 'x' => (float)$p['x'], 'z' => (float)$p['z'], 'h' => (float)$p['h'],
             'dx' => (float)$p['dx'], 'dz' => (float)$p['dz'], 'dh' => (float)$p['dh'], 'sit' => (int)$p['sit'], 'dogH' => (float)$p['dog_h'], 'dog' => (string)$p['dog_name']);
-        if ($cafe) { $o['pose'] = (int)$p['pose']; $o['col'] = (string)$p['dog_color']; $o['dm'] = cafe_model('dog', $p); $o['om'] = cafe_model('owner', $p); }
+        if ($cafe) { $o['seat'] = (int)$p['seat']; $o['pose'] = (int)$p['pose']; $o['col'] = (string)$p['dog_color']; $o['dm'] = cafe_model('dog', $p); $o['om'] = cafe_model('owner', $p); }
         $others[] = $o;
     }
     $out = array('ok' => true, 'cafe' => $cafe, 'others' => $others);
-    if ($cafe && setting('cafe_chat', '1') === '1') {             // 카페 대화: 처음 들어오면 조금 전 이야기 몇 줄, 그 뒤로는 새로 올라온 것만
+    if ($cafe) { $out['seat'] = $seat; }
+    if ($cafe && setting('cafe_chat', '1') === '1') {             // 카페 대화: 파라솔 의자에 앉은 사람만, 같은 탁자(의자 셋)끼리만 주고받는다
         $since = isset($in['since']) && is_numeric($in['since']) ? (int)$in['since'] : -1;
-        if ($since < 0) {
-            $msgs = array_reverse(rows('SELECT id, user_id, nickname, msg, created_at FROM dw_cafe_chat WHERE room = ? AND created_at >= ? ORDER BY id DESC LIMIT 8', array($cid, $t - 900)));
+        $tbl = $seat > 0 ? (int)ceil($seat / 3) : 0;
+        $out['chat'] = array();
+        if ($since < 0 || $tbl === 0) {                           // 서 있거나 막 앉았다: 지금까지의 이야기는 건너뛴다 (앉기 전에 오간 말은 보여 주지 않는다)
             $out['last'] = (int)val('SELECT COALESCE(MAX(id), 0) FROM dw_cafe_chat');
         } else {
-            $msgs = rows('SELECT id, user_id, nickname, msg, created_at FROM dw_cafe_chat WHERE room = ? AND id > ? ORDER BY id LIMIT 40', array($cid, $since));
             $out['last'] = $since;
-        }
-        $out['chat'] = array();
-        foreach ($msgs as $m) {
-            $out['chat'][] = array('id' => (int)$m['id'], 'uid' => (int)$m['user_id'], 'name' => $m['nickname'], 'msg' => $m['msg'], 'me' => (int)$m['user_id'] === (int)$u['id'] ? 1 : 0, 'old' => $since < 0 ? 1 : 0);
-            $out['last'] = max($out['last'], (int)$m['id']);
+            foreach (rows('SELECT id, user_id, nickname, msg FROM dw_cafe_chat WHERE room = ? AND tbl = ? AND id > ? ORDER BY id LIMIT 40', array($cid, $tbl, $since)) as $m) {
+                $out['chat'][] = array('id' => (int)$m['id'], 'uid' => (int)$m['user_id'], 'name' => $m['nickname'], 'msg' => $m['msg'], 'me' => (int)$m['user_id'] === (int)$u['id'] ? 1 : 0, 'old' => 0);
+                $out['last'] = max($out['last'], (int)$m['id']);
+            }
         }
     }
     json_out($out);
@@ -195,14 +203,15 @@ if ($action === 'cafe_say') {    // 애견카페 안에서 보호자끼리 나�
     $msg = mb_substr(trim(preg_replace('/\s+/u', ' ', preg_replace('/[\x00-\x1F\x7F<>]/u', ' ', $msg))), 0, 80);
     if ($msg === '') { json_out(array('ok' => false, 'msg' => '보낼 말을 적어 주세요.'), 400); }
     $t = time();
-    $p = row('SELECT course_id FROM dw_presence WHERE user_id = ? AND cafe = 1 AND updated_at >= ?', array($u['id'], $t - 30));
+    $p = row('SELECT course_id, seat FROM dw_presence WHERE user_id = ? AND cafe = 1 AND updated_at >= ?', array($u['id'], $t - 30));
     if (!$p) { json_out(array('ok' => false, 'msg' => '카페 안에서만 대화할 수 있습니다.'), 403); }
+    if ((int)$p['seat'] < 1) { json_out(array('ok' => false, 'msg' => '파라솔 의자에 앉으면 대화할 수 있어요.'), 403); }
     if ((int)val('SELECT COUNT(*) FROM dw_cafe_chat WHERE user_id = ? AND created_at >= ?', array($u['id'], $t - 10)) >= 5) { json_out(array('ok' => false, 'msg' => '조금 천천히 보내 주세요.'), 429); }
     foreach (preg_split('/[,\n]+/u', (string)setting('cafe_badwords', '')) as $w) {      // 관리자가 정한 금칙어는 별표로 가린다
         $w = trim($w);
         if ($w !== '') { $msg = str_ireplace($w, str_repeat('*', mb_strlen($w)), $msg); }
     }
-    q('INSERT INTO dw_cafe_chat (room, user_id, nickname, msg, created_at) VALUES (?, ?, ?, ?, ?)', array((int)$p['course_id'], $u['id'], $u['nickname'], $msg, $t));
+    q('INSERT INTO dw_cafe_chat (room, tbl, user_id, nickname, msg, created_at) VALUES (?, ?, ?, ?, ?, ?)', array((int)$p['course_id'], (int)ceil((int)$p['seat'] / 3), $u['id'], $u['nickname'], $msg, $t));   // 같은 탁자에 앉은 사람에게만 간다
     $id = (int)db()->lastInsertId();
     if (mt_rand(1, 50) === 1) { q('DELETE FROM dw_cafe_chat WHERE created_at < ?', array($t - 86400 * clampi(setting('cafe_keep_days', '30'), 1, 365))); }
     json_out(array('ok' => true, 'id' => $id, 'name' => $u['nickname'], 'msg' => $msg));
