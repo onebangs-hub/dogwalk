@@ -3301,6 +3301,75 @@ for (let i = 0; i < CFG.treatCount; i++) {
   placeTreat(t);
 }
 
+// 선물 상자: 간식처럼 산책길 곳곳에 놓인다. 보호자가 다가가면 열리고, 무엇이 나올지는 서버가 정한다 (주로 포인트, 가끔 옷·악세서리). 관리자 > 포인트
+const gifts = [];
+function buildGiftBox() {
+  const g = new THREE.Group();
+  const red = mat(0xe8463c, { roughness: 0.55, emissive: 0x4a0f0a, emissiveIntensity: 0.4 }), gold = mat(0xffd34d, { roughness: 0.4, emissive: 0x5a4200, emissiveIntensity: 0.45 });
+  // 조각마다 원점을 상자 한가운데 바닥에 둔다 (셰이더가 조각의 원점마다 굽이를 계산하므로, 원점이 다르면 굽은 길에서 조각이 어긋난다)
+  const part = (geo, m) => { const p = new THREE.Mesh(geo, m); g.add(p); return p; };
+  part(new THREE.BoxGeometry(0.36, 0.26, 0.36).translate(0, 0.13, 0), red);                    // 몸통
+  part(new THREE.BoxGeometry(0.41, 0.09, 0.41).translate(0, 0.305, 0), red);                   // 뚜껑
+  part(new THREE.BoxGeometry(0.09, 0.365, 0.425).translate(0, 0.18, 0), gold);                 // 리본 띠 (십자)
+  part(new THREE.BoxGeometry(0.425, 0.365, 0.09).translate(0, 0.18, 0), gold);
+  part(new THREE.TorusGeometry(0.07, 0.026, 6, 12).rotateY(Math.PI / 2).rotateZ(0.5).translate(-0.075, 0.41, 0), gold);    // 리본 매듭
+  part(new THREE.TorusGeometry(0.07, 0.026, 6, 12).rotateY(Math.PI / 2).rotateZ(-0.5).translate(0.075, 0.41, 0), gold);
+  shadowAll(g);
+  if (TOON && (CFG.outline | 0) > 0) edgeOutline(g, 0.014);
+  return g;
+}
+function placeGift(t) {
+  let p = randomTreatPos();
+  for (let i = 0; i < 6 && gifts.some((o) => o !== t && Math.hypot(o.x - p[0], o.z - p[1]) < 14); i++) p = randomTreatPos();   // 상자끼리는 띄엄띄엄
+  t.x = p[0]; t.z = p[1]; t.pop = 0;
+  t.mesh.position.set(t.x, 0.06, t.z); t.mesh.scale.setScalar(1); t.mesh.visible = !gifts.off;
+}
+function giftsOff() { gifts.off = true; gifts.forEach((t) => { t.mesh.visible = false; }); }
+function giftOpen(t) {
+  if (t.pop > 0 || gifts.wait) return;
+  t.pop = 0.5; bark(2);                                        // 통 튀어 오르며 사라지고, 다른 자리에 새 상자가 놓인다
+  if (!CFG.login) { if (!gifts.told) { gifts.told = true; toast('선물 상자예요! 로그인하면 열어서 포인트와 선물을 받을 수 있어요.'); } return; }
+  gifts.wait = true;
+  fetch(CFG.api + '?action=gift_open', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}' })
+    .then((r) => r.json()).then((j) => {
+      gifts.wait = false;
+      if (!j || !j.ok) { if (j && j.cap) giftsOff(); toast((j && j.msg) || '선물 상자를 열지 못했어요.'); return; }
+      game.gifts = (game.gifts || 0) + 1; game.happiness = clamp(game.happiness + 3, 0, 100);
+      if (j.kind === 'item') {
+        if (SHOP) shop.items.forEach((it) => { if (it.id === j.id) it.own = true; });            // 상점에서 바로 입힐 수 있게
+        toast('선물 상자에서 [' + j.name + ']이(가) 나왔어요! 상점에서 입혀 보세요.');
+      } else {
+        toast('선물 상자에서 ' + j.amount + 'P 가 나왔어요!');
+        if (typeof j.points === 'number') { if (VET) VET.points = j.points; if (SHOP) { SHOP.points = j.points; shop.points = j.points; } if (VET) vetPts(); }
+      }
+      if (j.left === 0) setTimeout(() => { giftsOff(); toast('오늘 선물 상자를 모두 열었어요. 내일 또 만나요!'); }, 3400);
+    }).catch(() => { gifts.wait = false; toast('선물 상자를 열지 못했어요. 잠시 뒤 다시 걸어 보세요.'); });
+}
+/* 매 프레임: 상자가 통통 튀며 돌고, 보호자가 다가오면 열린다 */
+function giftsTick(dt) {
+  for (let i = 0; i < gifts.length; i++) {
+    const t = gifts[i];
+    if (!t.mesh.visible) continue;
+    if (t.pop > 0) {
+      t.pop -= dt;
+      const k = 1 - clamp(t.pop / 0.5, 0, 1);
+      t.mesh.scale.setScalar(1 + k * 0.7 - (k > 0.7 ? (k - 0.7) * 5.6 : 0)); t.mesh.position.y = 0.06 + k * 1.1; t.mesh.rotation.y += dt * 16;
+      if (t.pop <= 0) placeGift(t);
+      continue;
+    }
+    t.mesh.rotation.y = elapsed * 0.9 + t.spin;
+    t.mesh.position.y = 0.06 + Math.abs(Math.sin(elapsed * 2.4 + t.spin)) * 0.09;
+    if (game.running && !cafe.inside && Math.hypot(t.x - owner.pos.x, t.z - owner.pos.z) < 1.25) giftOpen(t);
+  }
+}
+if (CFG.gift) {
+  for (let i = 0; i < CFG.gift.count; i++) {
+    const t = { mesh: buildGiftBox(), x: 0, z: 0, pop: 0, spin: Math.random() * TAU };
+    scene.add(t.mesh); gifts.push(t);
+    placeGift(t);
+  }
+}
+
 // 배변
 const poops = [];
 const poopMat = mat(0x5b3b1f);
@@ -4452,6 +4521,8 @@ function drawMinimap() {
   benches.forEach((b) => { mctx.fillRect(X(b.x) - 2, ZW(b.x, b.z) - 2, 4, 4); });
   mctx.fillStyle = '#f37338';
   treats.forEach((t) => { mctx.beginPath(); mctx.arc(X(t.x), ZW(t.x, t.z), 2.4, 0, TAU); mctx.fill(); });
+  mctx.fillStyle = '#e8463c';                                    // 선물 상자: 빨간 네모
+  gifts.forEach((t) => { if (t.mesh.visible) mctx.fillRect(X(t.x) - 3, ZW(t.x, t.z) - 3, 6, 6); });
   mctx.fillStyle = '#9a3a0a';
   poops.forEach((p) => { mctx.beginPath(); mctx.arc(X(p.x), ZW(p.x, p.z), 2.8, 0, TAU); mctx.fill(); });
   if (cafe.site) {                                             // 애견카페: 초록 집 표시. 지도 밖이면 가장자리에 방향을 알리는 점
@@ -4527,7 +4598,7 @@ function resetWalk() {
   cam.yaw = START.heading + Math.PI; cam.pitch = 0.3; cam.dist = 7;
   ball.active = false; ball.held = false; ball.mesh.visible = false;
   poops.forEach((p) => scene.remove(p.mesh)); poops.length = 0;
-  treats.forEach(placeTreat);
+  treats.forEach(placeTreat); gifts.forEach(placeGift);
   keys.up = keys.down = keys.left = keys.right = keys.shift = false;
   joy.x = joy.y = 0; runToggle = false; $('btnRun').classList.remove('on');
   lastHint = '-';
@@ -6737,6 +6808,7 @@ function frame() {
       t.sign.material.opacity = td > 10 ? (13 - td) / 3 : 0.95;
     }
   }
+  giftsTick(dt);
   updateAmbient(dt);
   updatePrep(dt);
   updateRestSigns(elapsed);

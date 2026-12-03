@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 48);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 49);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -119,6 +119,8 @@ function settings_defaults()
         // 포인트
         'pt_signup' => '1000', 'pt_per_100m' => '2', 'pt_walk_max' => '40', 'pt_daily_first' => '10',
         'pt_treat' => '0', 'pt_clean' => '1', 'pt_streak_days' => '7', 'pt_streak_bonus' => '50', 'pt_min_seconds' => '30',
+        // 선물 상자: 산책길에 놓이는 상자. 주로 포인트(최소~최대, 적은 쪽이 더 자주), 가끔 상점의 옷·악세서리(gift_item_pct %, gift_item_max = 나올 수 있는 물건의 최고 가격, 0 = 제한 없음)
+        'gift_on' => '1', 'gift_count' => '6', 'gift_daily' => '8', 'gift_cool' => '20', 'gift_pt_min' => '2', 'gift_pt_max' => '15', 'gift_item_pct' => '5', 'gift_item_max' => '0',
         // 결제 (NHN KCP)
         'kcp_enabled' => '0', 'kcp_mode' => 'test', 'kcp_site_cd' => '', 'kcp_site_name' => 'DogWalk',
         'kcp_cert' => '', 'kcp_prikey' => '', 'kcp_prikey_pw' => '',
@@ -313,7 +315,7 @@ function point_types()
 {
     return array('signup' => '가입 축하', 'walk' => '산책 보상', 'daily' => '오늘 첫 산책', 'streak' => '연속 산책 보너스',
         'buy' => '모델 구입', 'charge' => '포인트 충전', 'cancel' => '충전 취소', 'admin' => '관리자 지급·차감',
-        'vet' => 'AI 동물병원 상담', 'vet_back' => '상담 실패 돌려받음');
+        'vet' => 'AI 동물병원 상담', 'vet_back' => '상담 실패 돌려받음', 'gift' => '선물 상자');
 }
 
 /* ---------- AI 동물병원 ---------- */

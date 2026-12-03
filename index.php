@@ -63,6 +63,8 @@ if (setting('shop_on', '1') === '1') {
         // 상점의 두 번째 구역: 실제 쇼핑몰에 연결한 상품 (입혀 보기는 무료)
         'mall' => array('name' => setting('mall_name', '쇼핑몰'), 'url' => ad_url_ok(setting('mall_url')) ? setting('mall_url') : '', 'note' => setting('mall_note')));
 }
+// 선물 상자: 산책길 곳곳에 놓인다. 보호자가 다가가면 열리고 포인트(가끔 옷·악세서리)가 나온다 (관리자 > 포인트)
+$js['gift'] = setting('gift_on', '1') === '1' && clampi(setting('gift_count', 6), 0, 30) > 0 ? array('count' => clampi(setting('gift_count', 6), 0, 30)) : null;
 // AI 동물병원: 길가 병원에 들어가면 의사 선생님 캐릭터와 AI(Claude) 상담. 질문 하나에 포인트를 쓴다
 $js['vet'] = null;
 if (setting('vet_on', '1') === '1') {

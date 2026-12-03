@@ -6,6 +6,11 @@ if (is_post()) {
         save_settings_from_post(array('pt_signup' => array('int', 0, 1000000), 'pt_per_100m' => array('int', 0, 1000), 'pt_walk_max' => array('int', 0, 100000), 'pt_daily_first' => array('int', 0, 100000),
             'pt_treat' => array('int', 0, 1000), 'pt_clean' => array('int', 0, 1000), 'pt_streak_days' => array('int', 0, 365), 'pt_streak_bonus' => array('int', 0, 1000000), 'pt_min_seconds' => array('int', 0, 3600)));
         flash('포인트 규칙을 저장했습니다.');
+    } elseif ($act === 'gift') {
+        save_settings_from_post(array('gift_on' => array('bool'), 'gift_count' => array('int', 0, 30), 'gift_daily' => array('int', 0, 1000), 'gift_cool' => array('int', 0, 3600),
+            'gift_pt_min' => array('int', 1, 100000), 'gift_pt_max' => array('int', 1, 100000), 'gift_item_pct' => array('int', 0, 100), 'gift_item_max' => array('int', 0, 100000000)));
+        if ((int)setting('gift_pt_max') < (int)setting('gift_pt_min')) { set_setting('gift_pt_max', setting('gift_pt_min')); }
+        flash('선물 상자 설정을 저장했습니다.');
     } elseif ($act === 'give') {
         $t = row('SELECT * FROM dw_users WHERE username = ?', array(post('username'))); $amt = (int)post('amount'); $memo = cut(post('memo'), 100);
         if (!$t) { flash('그런 아이디의 회원이 없습니다.', 'warn'); }
@@ -27,7 +32,7 @@ if (isset($types[$type])) { $where .= ' AND l.type = ?'; $arg[] = $type; }
 $total = (int)val("SELECT COUNT(*) FROM dw_point_log l JOIN dw_users u ON u.id = l.user_id WHERE $where", $arg);
 $logs = rows("SELECT l.*, u.username, u.nickname FROM dw_point_log l JOIN dw_users u ON u.id = l.user_id WHERE $where ORDER BY l.id DESC LIMIT " . (($page - 1) * $per) . ", $per", $arg);
 $S = settings_all();
-admin_head('포인트', 'points.php', '회원은 가입할 때 기본 포인트를 받고, 산책 거리·오늘 첫 산책·연속 산책으로 포인트를 법니다. 포인트는 내 정보에서 강아지·보호자 모델을 구입할 때 씁니다. 모델 가격은 강아지·보호자 화면에서 정합니다.');
+admin_head('포인트', 'points.php', '회원은 가입할 때 기본 포인트를 받고, 산책 거리·오늘 첫 산책·연속 산책으로 포인트를 법니다. 산책길의 선물 상자에서도 포인트와 물건이 나옵니다. 포인트는 내 정보에서 강아지·보호자 모델을 구입할 때 씁니다. 모델 가격은 강아지·보호자 화면에서 정합니다.');
 ?>
 <div class="grid g2">
 <div class="card"><h2>포인트 규칙</h2>
@@ -46,6 +51,24 @@ admin_head('포인트', 'points.php', '회원은 가입할 때 기본 포인트�
       <label>적립 최소 산책 시간 (초) <small>이보다 짧으면 적립 없음</small><input type="number" name="pt_min_seconds" min="0" value="<?php echo h($S['pt_min_seconds']); ?>"></label>
     </div>
     <p class="hint">0 = 해당 보상 없음 · 거리는 걸은 시간으로 갈 수 있는 만큼만 인정합니다.</p>
+    <div><button class="b pri">저장</button></div></form>
+</div>
+<?php $gf = row("SELECT COUNT(*) n, COALESCE(SUM(amount), 0) p, COALESCE(SUM(kind = 'item'), 0) it FROM dw_gifts WHERE created_at >= ?", array(date('Y-m-d 00:00:00'))); ?>
+<div class="card"><h2>선물 상자 <small class="hint">오늘 <?php echo nf($gf['n']); ?>개 열림 · 포인트 <?php echo nf($gf['p']); ?>P · 물건 <?php echo nf($gf['it']); ?>개</small></h2>
+  <form method="post" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="gift">
+    <div class="row">
+      <label class="check"><input type="checkbox" name="gift_on" <?php echo $S['gift_on'] === '1' ? 'checked' : ''; ?>> 산책길에 선물 상자 놓기</label>
+      <label>산책길에 놓는 상자 수 <small>0 이면 없음</small><input type="number" name="gift_count" min="0" max="30" value="<?php echo h($S['gift_count']); ?>"></label>
+      <label>회원 한 명이 하루에 여는 수 <small>0 이면 제한 없음</small><input type="number" name="gift_daily" min="0" max="1000" value="<?php echo h($S['gift_daily']); ?>"></label>
+    </div><div class="row">
+      <label>포인트 최소 (P)<input type="number" name="gift_pt_min" min="1" value="<?php echo h($S['gift_pt_min']); ?>"></label>
+      <label>포인트 최대 (P) <small>적은 쪽이 더 자주 나옵니다</small><input type="number" name="gift_pt_max" min="1" value="<?php echo h($S['gift_pt_max']); ?>"></label>
+      <label>다음 상자까지 쉬는 시간 (초) <small>이 안에 또 열면 빈 상자</small><input type="number" name="gift_cool" min="0" max="3600" value="<?php echo h($S['gift_cool']); ?>"></label>
+    </div><div class="row">
+      <label>옷·악세서리가 나올 확률 (%) <small>0 이면 포인트만</small><input type="number" name="gift_item_pct" min="0" max="100" value="<?php echo h($S['gift_item_pct']); ?>"></label>
+      <label>나올 수 있는 물건의 최고 가격 (P) <small>0 이면 제한 없음</small><input type="number" name="gift_item_max" min="0" value="<?php echo h($S['gift_item_max']); ?>"></label>
+    </div>
+    <p class="hint">물건은 애견상점의 포인트 상점에서 파는 옷·모자·악세서리 가운데 그 회원이 아직 없는 것 하나가 나옵니다. 모두 가지고 있으면 포인트가 나옵니다. 비회원에게는 상자만 보이고 열리지 않습니다.</p>
     <div><button class="b pri">저장</button></div></form>
 </div>
 <div class="card"><h2>포인트 지급 · 차감</h2>

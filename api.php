@@ -306,6 +306,46 @@ if ($action === 'shop_buy' || $action === 'shop_wear') {      // 애견상점: �
     json_out(array('ok' => true, 'slot' => $slot, 'id' => $id));
 }
 
+if ($action === 'gift_open') {                               // 산책길 선물 상자 열기 (회원만). 무엇이 나올지는 서버가 정한다: 주로 포인트, 가끔 상점의 옷·악세서리
+    if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 선물 상자를 열 수 있어요.'), 401); }
+    csrf_check();
+    session_write_close();
+    if (setting('gift_on', '1') !== '1') { json_out(array('ok' => false, 'cap' => 1, 'msg' => '지금은 선물 상자가 없어요.'), 403); }
+    $pdo = db();
+    $pdo->beginTransaction();                                 // 같은 회원의 요청이 겹쳐도 한 번에 하나씩만 처리한다
+    val('SELECT id FROM dw_users WHERE id = ? FOR UPDATE', array($u['id']));
+    $daily = clampi(setting('gift_daily', 8), 0, 1000);
+    $n = (int)val('SELECT COUNT(*) FROM dw_gifts WHERE user_id = ? AND created_at >= ?', array($u['id'], date('Y-m-d 00:00:00')));
+    if ($daily > 0 && $n >= $daily) { $pdo->rollBack(); json_out(array('ok' => false, 'cap' => 1, 'msg' => '오늘 선물 상자는 모두 열었어요. 내일 또 만나요!'), 429); }
+    $cool = clampi(setting('gift_cool', 20), 0, 3600);
+    $last = val('SELECT MAX(created_at) FROM dw_gifts WHERE user_id = ?', array($u['id']));
+    if ($cool > 0 && $last && time() - strtotime($last) < $cool) { $pdo->rollBack(); json_out(array('ok' => false, 'wait' => 1, 'msg' => '빈 상자였어요. 조금 더 걸으면 선물이 든 상자를 만날 수 있어요.'), 429); }
+    $left = $daily > 0 ? $daily - $n - 1 : -1;                // 오늘 더 열 수 있는 수 (-1 = 제한 없음)
+    $item = null;
+    $pct = clampi(setting('gift_item_pct', 5), 0, 100);
+    if ($pct > 0 && mt_rand(1, 100) <= $pct && setting('shop_on', '1') === '1') {             // 가끔: 아직 없는 옷·악세서리 하나
+        $maxp = clampi(setting('gift_item_max', 0), 0, 100000000);
+        $cands = rows("SELECT i.id, i.name FROM dw_items i LEFT JOIN dw_user_items ui ON ui.item_id = i.id AND ui.user_id = ?
+            WHERE i.is_active = 1 AND i.kind = 'wear' AND i.price > 0" . ($maxp > 0 ? ' AND i.price <= ' . $maxp : '') . ' AND ui.item_id IS NULL', array($u['id']));
+        if ($cands) { $item = $cands[mt_rand(0, count($cands) - 1)]; }
+    }
+    if ($item) {
+        q('INSERT INTO dw_user_items (user_id, item_id, created_at) VALUES (?, ?, ?)', array($u['id'], $item['id'], now()));
+        q("INSERT INTO dw_gifts (user_id, kind, amount, item_id, created_at) VALUES (?, 'item', 0, ?, ?)", array($u['id'], $item['id'], now()));
+        $pdo->commit();
+        json_out(array('ok' => true, 'kind' => 'item', 'id' => (int)$item['id'], 'name' => $item['name'], 'left' => $left));
+    }
+    $min = clampi(setting('gift_pt_min', 2), 1, 100000); $max = max($min, clampi(setting('gift_pt_max', 15), 1, 100000));
+    $r = mt_rand(0, 10000) / 10000;
+    $amt = $min + (int)floor(($max - $min + 1) * $r * $r * 0.9999);                           // 적은 포인트가 더 자주, 큰 포인트는 드물게
+    $bal = add_points($u['id'], $amt, 'gift', '선물 상자');
+    if (!is_int($bal)) { $pdo->rollBack(); json_out(array('ok' => false, 'msg' => '잠시 뒤에 다시 시도해 주세요.'), 500); }
+    q("INSERT INTO dw_gifts (user_id, kind, amount, item_id, created_at) VALUES (?, 'point', ?, NULL, ?)", array($u['id'], $amt, now()));
+    $pdo->commit();
+    json_out(array('ok' => true, 'kind' => 'point', 'amount' => $amt, 'points' => $bal, 'left' => $left));
+}
+
 if ($action === 'vet_ask') {                                 // AI 동물병원 상담 (회원만). 포인트를 먼저 쓰고, 답을 받지 못하면 돌려준다
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
     if (!$u) { json_out(array('ok' => false, 'msg' => '로그인하면 상담할 수 있어요.'), 401); }

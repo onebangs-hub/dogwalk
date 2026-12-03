@@ -1,6 +1,7 @@
 <?php
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
+ *  49: 산책길 선물 상자를 연 기록 (dw_gifts)
  *  48: 애견카페 파라솔 의자 - 앉은 자리(dw_presence.seat / seat_at), 대화는 같은 탁자끼리(dw_cafe_chat.tbl)
  *  47: 산책이야기 - 칠판에 붙이는 쪽지(dw_stories)와 AI 심사 기록(dw_story_log)
  *  46: 아이디·비밀번호 찾기 요청 기록과 재설정 링크 (dw_find)
@@ -616,6 +617,17 @@ function dw_migrate($from)
     if ($from < 48) {                                  // 애견카페 파라솔 의자: 앉은 의자(1~12, 0 = 서 있음)와 앉은 때. 대화는 탁자(1~4)별로 나눈다
         if (!dw_has_column('dw_presence', 'seat')) { db()->exec('ALTER TABLE dw_presence ADD COLUMN seat TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN seat_at INT UNSIGNED NOT NULL DEFAULT 0'); }
         if (!dw_has_column('dw_cafe_chat', 'tbl')) { db()->exec('ALTER TABLE dw_cafe_chat ADD COLUMN tbl TINYINT UNSIGNED NOT NULL DEFAULT 0, ADD KEY ix_tbl (room, tbl, id)'); }
+    }
+    if ($from < 49) {                                  // 선물 상자: 누가 언제 열어 무엇을 받았는지 (하루 개수 제한과 통계에 쓴다)
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_gifts (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NOT NULL,
+            kind ENUM('point','item') NOT NULL,
+            amount INT NOT NULL DEFAULT 0,
+            item_id INT UNSIGNED NULL,
+            created_at DATETIME NOT NULL,
+            KEY ix_user (user_id, created_at), KEY ix_time (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
     set_setting('schema_ver', DW_SCHEMA);
 }
