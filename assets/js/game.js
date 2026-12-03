@@ -6805,7 +6805,7 @@ function npcMake(i, rnd) {
     name: NPC_NAMES[(i + ((rnd() * 7) | 0)) % NPC_NAMES.length], dogH: dogs[(rnd() * dogs.length) | 0].h || 0.4,
     s: 0, dir: rnd() < 0.5 ? 1 : -1, off: 0.6 + rnd() * 0.35, sp0: 0.95 + rnd() * 0.4, sp: 0, wait: 0, next: 8 + rnd() * 25,
     lead: 0.7 + rnd() * 0.5, side: 0.4 + rnd() * 0.2, pos: new THREE.Vector3(), h: 0, dpos: new THREE.Vector3(), dh: 0,
-    on: rnd() < 0.8, flip: 10 + rnd() * 50, avoid: 0, om: null, gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
+    on: rnd() < 0.8, flip: 2 + rnd() * 15, avoid: 0, om: null, gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
   };
   const pool = i % 2 ? (NPC_MEN.length ? NPC_MEN : NPC_WOMEN) : (NPC_WOMEN.length ? NPC_WOMEN : NPC_MEN);   // 남녀를 번갈아
   if (pool.length) N.om = pool[(rnd() * pool.length) | 0];
@@ -6855,14 +6855,14 @@ function npcTick(dt, t) {
   }
   for (let i = 0; i < npcs.length; i++) {
     const N = npcs[i];
-    // 나왔다 들어갔다: 시간에 따라 산책길에 나와 있을 사람의 비율이 천천히 바뀌고(62~92%), 그에 맞춰 멀리 있는 사람만 들어가거나 새로 나온다
+    // 나왔다 들어갔다: 산책길에 나와 있을 사람의 비율이 몇십 초~몇 분 단위로 바뀌고(약 50~95%), 그에 맞춰 멀리 있는 사람만 들어가거나 새로 나온다
     N.flip -= dt;
     if (N.flip <= 0) {
-      N.flip = 15 + Math.random() * 45;
-      const want = 0.62 + 0.3 * (0.5 + 0.5 * Math.sin(t / 150 + (NPC_CFG.seed | 0))), frac = npcActive() / npcs.length;
+      N.flip = 5 + Math.random() * 15;
+      const sd = NPC_CFG.seed | 0, want = 0.6 + 0.26 * (0.5 + 0.5 * Math.sin(t / 150 + sd)) + 0.07 * Math.sin(t / 23 + sd * 2) + 0.04 * Math.sin(t / 9.7 + sd), frac = npcActive() / npcs.length;   // 천천히 + 몇십 초 단위로 오르내린다
       const far = Math.hypot(N.pos.x - owner.pos.x, N.pos.z - owner.pos.z) > NPC_SEE + 10;
-      if (far && N.on && frac > want + 0.03) N.on = false;
-      else if (far && !N.on && frac < want - 0.03) { N.on = true; npcRespawn(N); }
+      if (far && N.on && frac > want + 0.015) N.on = false;
+      else if (far && !N.on && frac < want - 0.015) { N.on = true; npcRespawn(N); }
     }
     if (!N.on) { if (N.gh) N.gh.man.visible = N.gh.pet.visible = false; continue; }
     // 걷기: 가끔 멈춰 강아지가 냄새를 맡게 기다리고, 길 끝에서는 돌아선다
