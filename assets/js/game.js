@@ -5266,7 +5266,11 @@ function cloneSkinned(source) {
 /* 다른 회원의 보호자: 내 보호자 모델을 복제해 한 가지 색의 반투명 사람 모양으로 (걷는 동작도 함께). 모델이 없으면 null */
 function ghostMan() {
   if (!owner.model || !owner.proto) return null;
-  const c = cloneSkinned(owner.model), drop = [], list = [];
+  return ghostManFrom(owner.model, owner.proto.model, owner.proto.clips, CFG.ownerWalkRef, CFG.ownerRunRef);
+}
+/* 실루엣 사람 모양을 주어진 모델에서 만든다 (가상 보호자는 남자·여자 보호자 모델을 따로 쓴다) */
+function ghostManFrom(src, srcModel, clips, walkRef, runRef) {
+  const c = cloneSkinned(src), drop = [], list = [];
   c.clone.traverse((n) => { if (n.userData.outline) drop.push(n); else if (n.isMesh) list.push(n); });
   drop.forEach((n) => { if (n.parent) n.parent.remove(n); });                      // 외곽선은 뺀다
   list.forEach((n) => {
@@ -5275,10 +5279,10 @@ function ghostMan() {
     if (n.isSkinnedMesh) { f.bind(n.skeleton, n.bindMatrix); f.bindMode = n.bindMode; }
     f.renderOrder = 21; f.frustumCulled = false; f.userData.outline = true; n.add(f);
   });
-  return { root: c.clone, anim: makeAnimator(c.toClone.get(owner.proto.model), owner.proto.clips, CFG.ownerWalkRef, CFG.ownerRunRef) };
+  return { root: c.clone, anim: makeAnimator(c.toClone.get(srcModel), clips, walkRef, runRef) };
 }
 function makeGhost(o) {
-  const man = new THREE.Group(), pet = new THREE.Group(), gm = ghostMan();
+  const man = new THREE.Group(), pet = new THREE.Group(), gm = o.proto ? ghostManFrom(o.proto.wrap, o.proto.model, o.proto.clips, o.proto.walk, o.proto.run) : ghostMan();
   let legs = null, arms = null;
   if (gm) man.add(gm.root);
   else {                                                       // 보호자 모델을 아직 못 읽었을 때: 단순한 사람 모양
@@ -6710,8 +6714,9 @@ function cafeDraw(dt, t) {
   if (lampLights.length && lampLights[0].intensity > 0) for (let i = 0; i < lampLights.length; i++) { const p = CAFE_LIGHTS[i % CAFE_LIGHTS.length]; lampLights[i].position.set(p[0], p[1], CAFE_Z + p[2]); }
 }
 
-/* 접속 인원: 화면이 열려 있는 동안 30초마다 서버에 알리고 지금 접속한 기기 수를 받아 위쪽에 보인다 (가상 보호자는 세지 않는다) */
+/* 접속 인원: 화면이 열려 있는 동안 30초마다 서버에 알리고 지금 접속한 기기 수에 가상 보호자 수를 더해 위쪽에 보인다 */
 function onlineShow(n) {
+  if (CFG.npc && (CFG.npc.count | 0) > 0) n += CFG.npc.count | 0;   // 산책길의 가상 보호자도 접속 인원에 더한다
   const t = n > 0 ? '접속 ' + n + '명' : '';
   const b = $('hudNext'); if (b) b.dataset.online = t;
   const nv = $('navOnline'); if (nv) { nv.textContent = t; nv.classList.toggle('hidden', !t); }
@@ -6735,6 +6740,17 @@ const NPC_NAMES = ['콩이', '보리', '초코', '두부', '감자', '몽이', '
 const NPC_SEE = 95;                                            // 그리는 거리 (m)
 const npcs = [];
 const _vp1 = new THREE.Vector3();
+/* 가상 보호자의 사람 모양: 남자·여자 보호자 모델을 한 번씩만 읽어 두고 실루엣마다 복제한다 */
+const NPC_MEN = NPC_CFG ? (NPC_CFG.owners || []).filter((m) => m.male) : [], NPC_WOMEN = NPC_CFG ? (NPC_CFG.owners || []).filter((m) => !m.male) : [];
+const npcProtos = new Map();
+function npcProto(m) {
+  if (!npcProtos.has(m.src)) {
+    const P = { ready: false, wrap: null, model: null, clips: [], walk: m.walk || 1, run: m.run || 3 };
+    npcProtos.set(m.src, P);
+    loadGlb(m.src, m.h || 1.65, m.rot || 0, new THREE.Group(), (wrap, model, clips) => { P.wrap = wrap; P.model = model; P.clips = clips; P.ready = true; }, () => { P.failed = true; });
+  }
+  return npcProtos.get(m.src);
+}
 /* 길: 한강·곧은 길·굽은 길은 x 를 따라, 둘레길은 각도 t 를 따라 간다 */
 const NPC_LOOP = !!(WORLD && WORLD.loop);
 const NPC_X0 = COURSE.x0 + 10, NPC_X1 = COURSE.x1 - 10;
@@ -6776,8 +6792,10 @@ function npcMake(i, rnd) {
     name: NPC_NAMES[(i + ((rnd() * 7) | 0)) % NPC_NAMES.length], dogH: dogs[(rnd() * dogs.length) | 0].h || 0.4,
     s: 0, dir: rnd() < 0.5 ? 1 : -1, off: 0.6 + rnd() * 0.35, sp0: 0.95 + rnd() * 0.4, sp: 0, wait: 0, next: 8 + rnd() * 25,
     lead: 0.7 + rnd() * 0.5, side: 0.4 + rnd() * 0.2, pos: new THREE.Vector3(), h: 0, dpos: new THREE.Vector3(), dh: 0,
-    gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
+    om: null, gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
   };
+  const pool = i % 2 ? (NPC_MEN.length ? NPC_MEN : NPC_WOMEN) : (NPC_WOMEN.length ? NPC_WOMEN : NPC_MEN);   // 남녀를 번갈아
+  if (pool.length) N.om = pool[(rnd() * pool.length) | 0];
   N.s = NPC_LOOP ? (i + rnd() * 0.6) / NPC_CFG.count * TAU : NPC_X0 + (i + rnd() * 0.6) / NPC_CFG.count * (NPC_X1 - NPC_X0);
   N.h = npcAt(N, N.pos);
   if (N.park) { npcParkPick(N, N.pos.x, N.s, rnd); N.pos.set(N.tx, 0, N.tz); N.wait = rnd() * 6; npcParkPick(N, N.pos.x, N.s, rnd); }
@@ -6840,7 +6858,11 @@ function npcTick(dt, t) {
     // 실루엣: 가까이 있을 때만 만들고 그린다 (다른 보호자 실루엣과 같은 모양·동작)
     const near = Math.min(Math.hypot(N.pos.x - camera.position.x, N.pos.z - camera.position.z), Math.hypot(N.pos.x - owner.pos.x, N.pos.z - owner.pos.z));
     const vis = !cafe.inside && near < NPC_SEE;
-    if (N.gh && !N.gh.skinned && owner.proto) npcGhostDrop(N);  // 보호자 모델을 읽기 전에 만든 단순한 모양은 사람 모양으로 바꾼다
+    let P = null;
+    if (N.om && vis) { P = npcProto(N.om); if (P.failed) { N.om = null; P = null; } }
+    if (N.om && (!P || !P.ready)) { if (N.gh) N.gh.man.visible = N.gh.pet.visible = false; continue; }   // 남녀 모델을 읽는 중
+    o.proto = P;
+    if (N.gh && !N.gh.skinned && (P || owner.proto)) npcGhostDrop(N);  // 모델을 읽기 전에 만든 단순한 모양은 사람 모양으로 바꾼다
     if (!N.gh && vis) N.gh = makeGhost(o);
     if (!N.gh) continue;
     N.gh.man.visible = N.gh.pet.visible = vis;

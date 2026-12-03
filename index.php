@@ -105,9 +105,15 @@ foreach ($colors as $c) { $js['dogColors'][] = array('key' => $c[0], 'name' => $
 // 산책길의 가상 보호자: 코스마다 npc_count 명이 다른 보호자처럼 반투명 실루엣으로 걷는다 (0 = 끔). 강아지 크기는 등록된 강아지 모델에서 고른다
 $js['npc'] = null;
 if ((int)setting('npc_count', 20) > 0) {
-    $npcD = array();
+    $npcD = $npcO = array();
     foreach (rows("SELECT height FROM dw_models WHERE kind = 'dog' AND is_active = 1") as $m) { $npcD[] = array('h' => (float)$m['height']); }
-    $js['npc'] = array('count' => min(60, (int)setting('npc_count', 20)), 'dogs' => $npcD, 'seed' => (int)$course['id']);
+    foreach (rows("SELECT * FROM dw_models WHERE kind = 'owner' AND is_active = 1 ORDER BY sort, id") as $m) {   // 보호자 모델: 이름·파일에 '남'·man 이 있으면 남자, 아니면 여자로 본다
+        $src = model_path($m['file_path']);
+        if ($src === '') { continue; }
+        $male = preg_match('/남|man\b|man[._-]|male|boy/i', $m['name'] . ' ' . basename($m['file_path'])) && !preg_match('/여|woman|female|girl/i', $m['name'] . ' ' . basename($m['file_path']));
+        $npcO[] = array('src' => $src, 'h' => (float)$m['height'], 'rot' => (float)$m['rot'], 'walk' => (float)$m['walk_ref'], 'run' => (float)$m['run_ref'], 'male' => $male ? 1 : 0);
+    }
+    $js['npc'] = array('count' => min(60, (int)setting('npc_count', 20)), 'dogs' => $npcD, 'owners' => $npcO, 'seed' => (int)$course['id']);
 }
 $js['dogColor'] = $u && $u['dog_color'] ? $u['dog_color'] : 'none';
 $pick = array('dog' => array(), 'owner' => array());
