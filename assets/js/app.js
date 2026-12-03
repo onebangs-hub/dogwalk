@@ -60,19 +60,27 @@
       if (/Android/i.test(ua)) return '브라우저 메뉴(⋮ 또는 ≡)에서 "홈 화면에 추가" 또는 "앱 설치"를 눌러 주세요.';
       return '주소창 오른쪽의 설치 아이콘을 누르거나, 브라우저 메뉴에서 "앱 설치" 또는 "바로가기 만들기"를 골라 주세요.';
     };
-    var showBar = function () {
-      if (bar || standalone || refused() || store('dw_installed') === '1' || walking()) return;
+    var showBar = function (force) {                           // force: 메뉴의 [앱 설치] 를 눌렀을 때 (아니요·설치 기록과 상관없이 바로 보여 준다)
+      if (force && bar) closeBar();
+      if (bar || standalone || walking() || (!force && (refused() || store('dw_installed') === '1'))) return;
       bar = document.createElement('div'); bar.className = 'dw-install';
-      bar.style.cssText = 'max-width:calc(100vw - 24px);box-sizing:border-box;white-space:normal;border-radius:22px';   // 좁은 화면에서는 글이 두 줄로 내려간다
+      bar.style.cssText = 'width:max-content;max-width:min(calc(100vw - 24px), 560px);box-sizing:border-box;white-space:normal;border-radius:22px';   // 좁은 화면에서는 글이 두 줄로 내려간다
       bar.innerHTML = '<span>홈 화면에 도그워크 바로가기를 만들까요?</span><button type="button" style="white-space:nowrap;flex:none">만들기</button><button type="button" class="x" style="white-space:nowrap;flex:none">아니요</button>';
-      bar.children[1].addEventListener('click', function () {
-        if (deferred) { askInstall(); return; }
-        bar.children[0].textContent = howTo();                 // 설치 창을 띄울 수 없는 브라우저: 방법을 알려 준다
-        bar.removeChild(bar.children[1]); bar.children[1].textContent = '확인';
-      });
+      var tell = function () {                                 // 설치 창을 띄울 수 없는 브라우저: 방법을 알려 주고 [확인] 하나만 둔다 (아니요로 치지 않는다)
+        bar.children[0].textContent = howTo();
+        bar.removeChild(bar.children[2]); bar.children[1].textContent = '확인';
+        bar.children[1].onclick = closeBar;
+      };
+      bar.children[1].onclick = function () { if (deferred) { askInstall(); return; } tell(); };
       bar.children[2].addEventListener('click', function () { store('dw_install_no', String(Date.now())); closeBar(); });
       document.body.appendChild(bar);
+      if (force && !deferred) tell();
     };
+    var navBtn = $('btnInstallNav');                            // 메뉴의 [앱 설치]: 언제든 다시 물어볼 수 있다 (설치된 앱으로 열었을 때는 숨긴다)
+    if (navBtn && !standalone) {
+      navBtn.classList.remove('hidden');
+      navBtn.addEventListener('click', function () { if (deferred) askInstall(); else showBar(true); });
+    }
     if (hud && window.MutationObserver) new MutationObserver(function () { if (walking()) closeBar(); }).observe(hud, { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('appinstalled', function () { store('dw_installed', '1'); closeBar(); });
     window.addEventListener('beforeinstallprompt', function (e) {

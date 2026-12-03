@@ -1175,3 +1175,5 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
 .nav-online { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .78); color: #1b4a2a; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .nav-online::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #3cc46a; box-shadow: 0 0 0 3px rgba(60, 196, 106, .25); }
 .nav-online.hidden { display: none; }
+/* 좁은 화면: 메뉴의 [산책 시작] 은 첫 화면 가운데에도 있으므로 숨겨 [앱 설치]·산책 인원이 들어갈 자리를 만든다 */
+@media (max-width: 600px) { #btnStartNav { display: none; } .nav-links #btnInstallNav { padding: 8px 6px; font-size: 13px; } .nav-online { padding: 4px 8px; font-size: 12px; } }

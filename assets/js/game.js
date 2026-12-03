@@ -5721,7 +5721,7 @@ function shopAwningTex() {
 function shopParts() {
   if (_shopGeo) return;
   const W = SHOP_W, D = SHOP_D, H = 2.8, hd = D / 2;
-  const flat = (g) => { const n = g.toNonIndexed(); n.computeVertexNormals(); return n; };
+  const flat = (g) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };   // 이미 낱낱인 모양은 그대로 쓴다 (콘솔 경고가 나지 않게)
   const box = (w, h, d, x, y, z) => flat(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
   const wall = [box(W, H + 0.45, D, 0, (H - 0.45) / 2, 0)];                                              // 땅속 45cm 까지 묻어 언덕에서도 뜨지 않는다
   const stone = [box(W + 0.12, 0.44, D + 0.12, 0, 0.0, 0)];                                               // 아랫단

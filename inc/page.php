@@ -23,6 +23,7 @@ function page_head($title, $page = '')
   <a class="logo" href="<?php echo h(url('index.php')); ?>"><img src="<?php echo h(asset('assets/img/logo_row.png')); ?>" alt="DogWalk"></a>
   <nav class="nav-links">
     <span id="langSlot"></span>
+    <button type="button" id="btnInstallNav" class="linkbtn hidden">앱 설치</button>
     <a href="<?php echo h(url('index.php')); ?>">산책하기</a>
     <?php if ($u): ?>
       <a href="<?php echo h(url('walk.php')); ?>">실제 산책</a>

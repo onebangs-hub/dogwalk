@@ -355,6 +355,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a>
       <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">관리자 나가기</button></form><?php endif; ?>
       <?php endif; ?>
+      <button type="button" id="btnInstallNav" class="navlink hidden">앱 설치</button>
       <span class="nav-online hidden" id="navOnline"></span>
       <button type="button" id="btnStartNav" class="btn btn-primary sm">산책 시작</button>
     </nav>
