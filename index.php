@@ -113,7 +113,9 @@ if ((int)setting('npc_count', 20) > 0) {
         $male = preg_match('/남|man\b|man[._-]|male|boy/i', $m['name'] . ' ' . basename($m['file_path'])) && !preg_match('/여|woman|female|girl/i', $m['name'] . ' ' . basename($m['file_path']));
         $npcO[] = array('src' => $src, 'h' => (float)$m['height'], 'rot' => (float)$m['rot'], 'walk' => (float)$m['walk_ref'], 'run' => (float)$m['run_ref'], 'male' => $male ? 1 : 0);
     }
-    $js['npc'] = array('count' => min(60, (int)setting('npc_count', 20)), 'dogs' => $npcD, 'owners' => $npcO, 'seed' => (int)$course['id']);
+    $npcN = (int)setting('npc_count', 20);
+    $npcN = max(1, min(60, (int)round($npcN * (0.6 + ((int)$course['id'] * 37 + 11) % 9 * 0.1))));   // 배경(코스)마다 0.6 ~ 1.4 배로 사람 수가 다르다
+    $js['npc'] = array('count' => $npcN, 'dogs' => $npcD, 'owners' => $npcO, 'seed' => (int)$course['id']);
 }
 $js['dogColor'] = $u && $u['dog_color'] ? $u['dog_color'] : 'none';
 $pick = array('dog' => array(), 'owner' => array());

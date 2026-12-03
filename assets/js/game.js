@@ -6738,7 +6738,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) onli
 const NPC_CFG = CFG.npc && (CFG.npc.count | 0) > 0 ? CFG.npc : null;
 const NPC_NAMES = ['콩이', '보리', '초코', '두부', '감자', '몽이', '코코', '루이', '별이', '쿠키', '밤이', '모카', '호두', '우유', '해피', '사랑이', '토리', '라떼', '구름이', '망고', '단비', '꼬미', '뭉치', '하루', '봄이', '눈송이', '찹쌀이', '까미'];
 const NPC_SEE = 95;                                            // 그리는 거리 (m)
-const npcs = [];
+const npcs = [], NPC_WHO = [];
 const _vp1 = new THREE.Vector3();
 /* 가상 보호자의 사람 모양: 남자·여자 보호자 모델을 한 번씩만 읽어 두고 실루엣마다 복제한다 */
 const NPC_MEN = NPC_CFG ? (NPC_CFG.owners || []).filter((m) => m.male) : [], NPC_WOMEN = NPC_CFG ? (NPC_CFG.owners || []).filter((m) => !m.male) : [];
@@ -6792,7 +6792,7 @@ function npcMake(i, rnd) {
     name: NPC_NAMES[(i + ((rnd() * 7) | 0)) % NPC_NAMES.length], dogH: dogs[(rnd() * dogs.length) | 0].h || 0.4,
     s: 0, dir: rnd() < 0.5 ? 1 : -1, off: 0.6 + rnd() * 0.35, sp0: 0.95 + rnd() * 0.4, sp: 0, wait: 0, next: 8 + rnd() * 25,
     lead: 0.7 + rnd() * 0.5, side: 0.4 + rnd() * 0.2, pos: new THREE.Vector3(), h: 0, dpos: new THREE.Vector3(), dh: 0,
-    om: null, gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
+    avoid: 0, om: null, gh: null, o: null, park: rnd() < 0.45, pside: WORLD && WORLD.seaDir ? -WORLD.seaDir : (rnd() < 0.5 ? 1 : -1), tx: 0, tz: 0, ang: rnd() * TAU,
   };
   const pool = i % 2 ? (NPC_MEN.length ? NPC_MEN : NPC_WOMEN) : (NPC_WOMEN.length ? NPC_WOMEN : NPC_MEN);   // 남녀를 번갈아
   if (pool.length) N.om = pool[(rnd() * pool.length) | 0];
@@ -6814,6 +6814,13 @@ function npcTick(dt, t) {
   if (!NPC_CFG) return;
   if (!npcs.length) { const rnd = seeded(7700 + (NPC_CFG.seed | 0)); for (let i = 0; i < Math.min(60, NPC_CFG.count | 0); i++) npcs.push(npcMake(i, rnd)); }
   const k3 = 1 - Math.exp(-3 * dt);
+  // 서로 비켜 갈 상대: 가상 보호자, 나와 내 강아지, 같은 코스의 다른 보호자 (카페 밖에서만)
+  const who = NPC_WHO; who.length = 0;
+  if (!cafe.inside) {
+    for (let i = 0; i < npcs.length; i++) who.push(npcs[i].pos);
+    who.push(owner.pos, dog.pos);
+    ghosts.forEach((gh) => who.push(gh.man.position));
+  }
   for (let i = 0; i < npcs.length; i++) {
     const N = npcs[i];
     // 걷기: 가끔 멈춰 강아지가 냄새를 맡게 기다리고, 길 끝에서는 돌아선다
@@ -6841,8 +6848,22 @@ function npcTick(dt, t) {
       }
       h = npcAt(N, _vp1);
     }
-    const ax = _vp1.x - owner.pos.x, az = _vp1.z - owner.pos.z, ad = Math.hypot(ax, az);
-    if (!cafe.inside && ad < 1.5 && ad > 0.01) { _vp1.x += ax / ad * (1.5 - ad); _vp1.z += az / ad * (1.5 - ad); }   // 내 보호자와 부딪히지 않게 비켜 간다
+    // 자연스럽게 비켜 가기: 앞쪽 몇 걸음 안에 사람이 있으면 미리 옆으로 한두 걸음 비켜서 지나가고, 지나가면 제 자리로 돌아온다.
+    // 바짝 붙었을 때만 살짝 밀어낸다 (부딪혀 겹치지 않게)
+    const hx = Math.sin(N.h), hz = Math.cos(N.h), Sx = -hz, Sz = hx;      // S: 원래 비켜 걷는 쪽
+    let want = 0;
+    for (let j = 0; j < who.length; j++) {
+      const A = who[j]; if (A === N.pos) continue;
+      const dx = A.x - N.pos.x, dz = A.z - N.pos.z, d = Math.hypot(dx, dz);
+      if (d > 7 || d < 1e-3) continue;
+      const ahead = dx * hx + dz * hz, lat = dx * Sx + dz * Sz;
+      if (ahead > -0.6 && Math.abs(lat) < 1.3) want += (Math.abs(lat) < 0.35 ? 1 : lat > 0 ? -1 : 1) * (1.3 - Math.abs(lat)) * (1 - d / 7) * 2.4;   // 정면이면 서로 자기 쪽(오른쪽)으로, 아니면 상대 반대쪽으로
+      if (d < 0.9) { const p = (0.9 - d) * 0.5; _vp1.x -= dx / d * p; _vp1.z -= dz / d * p; }
+    }
+    want = clamp(want, -1.2, 0.8);                                  // 길 바깥쪽(S)으로는 조금만, 안쪽으로는 더 비켜 설 수 있다
+    const av0 = N.avoid; N.avoid += (want - N.avoid) * (1 - Math.exp(-3 * dt));
+    _vp1.x += Sx * N.avoid; _vp1.z += Sz * N.avoid;
+    if (N.sp > 0.2) h -= clamp(Math.atan2((N.avoid - av0) / Math.max(dt, 1e-3), N.sp), -0.5, 0.5);   // 비켜 가는 쪽으로 몸을 살짝 돌린다
     const k = 1 - Math.exp(-8 * dt);
     if (N.park) N.pos.copy(_vp1); else N.pos.lerp(_vp1, k);
     N.h = lerpAngle(N.h, h, k);
