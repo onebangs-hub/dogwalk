@@ -6714,10 +6714,10 @@ function cafeDraw(dt, t) {
   if (lampLights.length && lampLights[0].intensity > 0) for (let i = 0; i < lampLights.length; i++) { const p = CAFE_LIGHTS[i % CAFE_LIGHTS.length]; lampLights[i].position.set(p[0], p[1], CAFE_Z + p[2]); }
 }
 
-/* 접속 인원: 화면이 열려 있는 동안 30초마다 서버에 알리고 지금 접속한 기기 수에 가상 보호자 수를 더해 위쪽에 보인다 */
+/* 산책 인원: 화면이 열려 있는 동안 30초마다 서버에 알리고 지금 접속한 기기 수에 가상 보호자 수를 더해 위쪽에 '산책 중 N명' 으로 보인다 */
 function onlineShow(n) {
-  if (CFG.npc && (CFG.npc.count | 0) > 0) n += CFG.npc.count | 0;   // 산책길의 가상 보호자도 접속 인원에 더한다
-  const t = n > 0 ? '접속 ' + n + '명' : '';
+  if (CFG.npc && (CFG.npc.count | 0) > 0) n += CFG.npc.count | 0;   // 산책길의 가상 보호자도 산책 인원에 더한다
+  const t = n > 0 ? '산책 중 ' + n + '명' : '';
   const b = $('hudNext'); if (b) b.dataset.online = t;
   const nv = $('navOnline'); if (nv) { nv.textContent = t; nv.classList.toggle('hidden', !t); }
 }
