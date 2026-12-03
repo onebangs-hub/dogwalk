@@ -1,0 +1,644 @@
+<?php
+/**
+ * 도그워크(DogWalk) - 3D 강아지 산책 (PHP 7.2+ / Three.js / MySQL)
+ * 설정은 모두 관리자 화면(/admin)에서 바꾸며 DB(dw_settings, dw_models)에 저장됩니다.
+ */
+require __DIR__ . '/inc/page.php';
+$u = current_user();
+track_visit('index');
+maybe_cron();
+
+// 모델 주소에도 ?v=(파일 시각)을 붙인다. 파일을 바꾸면 주소가 바뀌어서, 브라우저가 오래 들고 있어도 안전하다
+function model_path($path) { return model_file_ok($path) ? asset($path) : ''; }
+
+$title = setting('site_title');
+$dogM = pick_model('dog', $u);
+$ownM = pick_model('owner', $u);
+$js = array(
+    'api'           => 'api.php',
+    'leash'         => (float)setting('leash'),
+    'treatCount'    => (int)setting('treat_count'),
+    'dogModel'      => $dogM ? model_path($dogM['file_path']) : '',
+    'dogHeight'     => $dogM ? (float)$dogM['height'] : 0.4,
+    'dogModelRot'   => $dogM ? (float)$dogM['rot'] : 0,
+    'dogWalkRef'    => $dogM ? (float)$dogM['walk_ref'] : 0.5,
+    'dogRunRef'     => $dogM ? (float)$dogM['run_ref'] : 2.2,
+    'ownerModel'    => $ownM ? model_path($ownM['file_path']) : '',
+    'ownerHeight'   => $ownM ? (float)$ownM['height'] : 1.65,
+    'ownerModelRot' => $ownM ? (float)$ownM['rot'] : 0,
+    'ownerWalkRef'  => $ownM ? (float)$ownM['walk_ref'] : 1.0,
+    'ownerRunRef'   => $ownM ? (float)$ownM['run_ref'] : 3.0,
+    'walkSpeed'     => (float)setting('walk_speed'),
+    'runSpeed'      => (float)setting('run_speed'),
+    'defaultTime'   => setting('default_time'),
+    'dogModelId'    => $dogM ? (int)$dogM['id'] : 0,
+    'dogName'       => $u && $u['dog_name'] ? $u['dog_name'] : '',
+    'login'         => (bool)$u,
+    'music'         => array(),
+    'musicVolume'   => (int)setting('music_volume', 40),
+    'stepSound'     => model_file_ok(setting('step_sound')) ? setting('step_sound') : '',
+    'ambient'       => model_file_ok(setting('hangang_ambient')) ? asset(setting('hangang_ambient')) : '',     // 한강 코스 배경 소리 (다른 코스는 코스 설정에서)
+    'dogBark'       => $dogM && !empty($dogM['bark_path']) && model_file_ok($dogM['bark_path']) ? $dogM['bark_path'] : '',
+    'csrf'          => csrf_token(),
+    'presence'      => $u && setting('presence', '1') === '1',
+    'look'          => setting('look', 'real') === 'cartoon' ? 'cartoon' : 'real',
+    'outline'       => clampi(setting('outline', '1'), 0, 3),
+);
+// 산책 화면에서 고르는 배경음악 (기본은 발걸음 소리)
+if (setting('music_enabled') === '1') {
+    foreach (rows('SELECT title, artist, file_path FROM dw_music WHERE is_active = 1 ORDER BY sort, id') as $mu) {
+        if (model_file_ok($mu['file_path'])) { $js['music'][] = array('title' => $mu['title'] . ($mu['artist'] ? ' - ' . $mu['artist'] : ''), 'src' => $mu['file_path']); }
+    }
+}
+// 코스(출발 지점과 방향)와 털 색. 고르는 것은 회원만, 비회원은 기본값으로 테스트 산책
+$course = pick_course($u);
+$js['world'] = course_world($course);
+$js['courseName'] = $course['name'];                     // 산책 사진 아래 띠에 쓴다
+$js['ads'] = course_ads($course);                        // 길가 광고판 (관리자 > 광고판)
+// 애견상점: 길가 가게에서 강아지 옷·모자·악세서리·간식을 포인트로 사서 입힌다
+$js['shop'] = null;
+if (setting('shop_on', '1') === '1') {
+    $js['shop'] = array('name' => setting('shop_name', '멍멍 애견상점'), 'login' => (bool)$u,
+        'points' => $u ? (int)$u['points'] : 0, 'items' => shop_items($u),
+        // 상점의 두 번째 구역: 실제 쇼핑몰에 연결한 상품 (입혀 보기는 무료)
+        'mall' => array('name' => setting('mall_name', '쇼핑몰'), 'url' => ad_url_ok(setting('mall_url')) ? setting('mall_url') : '', 'note' => setting('mall_note')));
+}
+// AI 동물병원: 길가 병원에 들어가면 의사 선생님 캐릭터와 AI(Claude) 상담. 질문 하나에 포인트를 쓴다
+$js['vet'] = null;
+if (setting('vet_on', '1') === '1') {
+    $js['vet'] = array('name' => setting('vet_name', '멍멍 동물병원'), 'login' => (bool)$u, 'points' => $u ? (int)$u['points'] : 0,
+        'cost' => clampi(setting('vet_cost', 10), 0, 100000), 'ready' => setting('vet_key', '') !== '',
+        'model' => asset('assets/models/vet/hospital.glb'), 'doctor' => asset('assets/models/vet/doctor.glb'));
+}
+// 옷(조끼) 모양: 강아지마다 몸에 맞춘 모양 파일(assets/models/vest/<강아지 모델 파일 이름>.glb)이 있어야 옷을 입힐 수 있다.
+// 옷 한 벌(무늬 한 장)을 올리면 이 모양 위에 입혀져서 모든 강아지가 입는다
+$vests = array();
+foreach (rows("SELECT id, file_path FROM dw_models WHERE kind = 'dog' AND is_active = 1") as $dm) {
+    $vf = 'assets/models/vest/' . pathinfo($dm['file_path'], PATHINFO_FILENAME) . '.glb';
+    if (model_file_ok($vf)) { $vests[(int)$dm['id']] = asset($vf); }
+}
+$js['vests'] = (object)$vests;
+if ($u && (int)$u['treat_bonus'] > 0) { $js['treatCount'] = min(400, (int)$js['treatCount'] + (int)$u['treat_bonus']); }
+$custom = $js['world'] !== null;
+$js['startX'] = $custom ? (float)$course['start_x'] : max(-320, min(320, (float)$course['start_x']));
+$js['startZ'] = $custom ? (float)$course['start_z'] : max(-8, min(18, (float)$course['start_z']));
+$js['startHeading'] = (float)$course['heading'];
+// 애견카페: 코스 중간의 카페에 들어가면 목줄을 풀고 놀 수 있다. 카페에 사는 강아지는 등록된 강아지 가운데 몇 마리를 고른다
+$js['cafe'] = null;
+if (setting('cafe_on', '1') === '1') {
+    $cafeDogs = array(); $cafeN = clampi(setting('cafe_dogs', '2'), 0, 3);
+    if ($cafeN > 0) {
+        $all = rows("SELECT file_path, height, rot, walk_ref, run_ref FROM dw_models WHERE kind = 'dog' AND is_active = 1 ORDER BY sort, id");
+        shuffle($all);
+        foreach ($all as $m) {
+            if (count($cafeDogs) < $cafeN && model_file_ok($m['file_path'])) { $cafeDogs[] = array('src' => $m['file_path'], 'h' => (float)$m['height'], 'rot' => (float)$m['rot'], 'walk' => (float)$m['walk_ref'], 'run' => (float)$m['run_ref']); }
+        }
+    }
+    $js['cafe'] = array('name' => setting('cafe_name', '멍멍 애견카페'), 'chat' => $u && setting('cafe_chat', '1') === '1', 'dogs' => $cafeDogs,
+        'model' => asset('assets/models/cafe/cafe.glb'), 'yard' => asset('assets/models/cafe/yard.glb'));
+}
+$colors = dog_colors();
+$js['dogColors'] = array();
+foreach ($colors as $c) { $js['dogColors'][] = array('key' => $c[0], 'name' => $c[1], 'hex' => $c[2]); }
+$js['dogColor'] = $u && $u['dog_color'] ? $u['dog_color'] : 'none';
+$pick = array('dog' => array(), 'owner' => array());
+$courses = array();
+if ($u) {
+    foreach (rows('SELECT m.*, (SELECT 1 FROM dw_user_models um WHERE um.user_id = ? AND um.model_id = m.id) owned FROM dw_models m WHERE m.is_active = 1 ORDER BY m.sort, m.id', array($u['id'])) as $m) { $pick[$m['kind']][] = $m; }
+    $courses = rows('SELECT * FROM dw_courses WHERE is_active = 1 ORDER BY sort, id');
+}
+foreach (array('seongsu', 'yeongdong', 'hannam', 'apartment', 'namsan') as $k) {
+    $js['scene' . ucfirst($k)] = model_path(setting('scene_' . $k));
+}
+$dogNames = $courseNames = $colorNames = array();        // 시작 화면의 기능 소개에 쓰는 이름들 (비회원에게도 보여 준다)
+foreach (rows("SELECT name FROM dw_models WHERE kind = 'dog' AND is_active = 1 ORDER BY sort, id") as $m) { $dogNames[] = $m['name']; }
+foreach (rows('SELECT name FROM dw_courses WHERE is_active = 1 ORDER BY sort, id') as $c) { $courseNames[] = $c['name']; }
+foreach ($colors as $c) { $colorNames[] = $c[1]; }
+$needLogin = !$u && setting('guest_play') !== '1';
+?>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title><?php echo h($title); ?> - 3D 강아지 산책</title>
+<meta name="description" content="<?php echo h(setting('site_desc')); ?>">
+<?php if (setting('pwa_enabled') === '1'): ?><link rel="manifest" href="manifest.php"><meta name="theme-color" content="<?php echo h(setting('pwa_theme')); ?>"><?php endif; ?>
+<link rel="icon" href="assets/img/icon-192.png">
+<link rel="stylesheet" href="<?php echo h(asset('assets/css/style.css')); ?>">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./assets/vendor/three/three.module.min.js",
+    "three/addons/": "./assets/vendor/three/addons/",
+    "dogvest": "<?php echo h(asset('assets/js/dogvest.js')); ?>"
+  }
+}
+</script>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<!-- 산책 중 화면 -->
+<div id="hud" class="hidden">
+  <!-- 왼쪽 위: 산책 기록 (간식, 시간, 거리, 걸음) -->
+  <div class="hud-stats">
+    <div class="hstat hstat-coin" title="간식"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8.6 8.6 15.4 15.4" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><circle cx="6" cy="9" r="2.6"/><circle cx="9" cy="6" r="2.6"/><circle cx="15" cy="18" r="2.6"/><circle cx="18" cy="15" r="2.6"/></svg></i><span>간식</span><b id="hudTreats">0</b></div>
+    <div class="hstat" title="시간"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.1 2.1"/></svg></i><span>시간</span><b id="hudTime">00:00</b></div>
+    <div class="hstat" title="거리"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.6-5.7 6.6-10.6a6.6 6.6 0 0 0-13.2 0C5.4 15.3 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.2"/></svg></i><span>거리</span><b id="hudDist">0 m</b></div>
+    <div class="hstat opt" title="걸음"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6.6" cy="10.4" r="2"/><circle cx="10.2" cy="6.6" r="2"/><circle cx="14.6" cy="6.6" r="2"/><circle cx="18" cy="10.4" r="2"/><path d="M12.3 11.6c-2.7 0-4.8 2.5-4.8 4.6 0 1.5 1.2 2.4 2.7 2.4.9 0 1.3-.4 2.1-.4s1.2.4 2.1.4c1.5 0 2.7-.9 2.7-2.4 0-2.1-2.1-4.6-4.8-4.6z"/></svg></i><span>걸음</span><b id="hudSteps">0</b></div>
+  </div>
+
+  <!-- 가운데 위: 지금 걷는 곳 -->
+  <div class="hud-banner" id="hudNext">한강 산책</div>
+
+  <!-- 오른쪽 위: 메뉴 -->
+  <div class="hud-btns">
+    <button type="button" id="btnEnd" class="hbtn hbtn-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg><span class="lb">산책 끝내기</span><span class="lb2">한 번 더 누르면 끝나요</span></button>
+    <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
+    <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
+<?php if ($js["shop"] !== null): ?>
+    <div class="hud-pair">
+      <button type="button" id="btnShopGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 4 3.4 6.9l2.1 3.6 2.2-1.3V20h8.6V9.2l2.2 1.3 2.1-3.6L15.8 4a3.9 3.9 0 0 1-7.6 0z"/></svg>상점</button>
+      <button type="button" id="btnMallGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h16l-1.3 11H5.3z"/><path d="M8.6 8.5V6.4a3.4 3.4 0 0 1 6.8 0v2.1"/></svg>쇼핑몰</button>
+    </div>
+<?php endif; ?>
+<?php if ($js['cafe'] !== null || $js['vet'] !== null): ?>
+    <div class="hud-pair hud-go">
+<?php if ($js['cafe'] !== null): ?>
+      <button type="button" id="btnCafeIn" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.6a2.4 2.4 0 0 1 0 4.8H15.6"/><path d="M8 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/></svg>애견카페</button>
+<?php endif; ?>
+<?php if ($js['vet'] !== null): ?>
+      <button type="button" id="btnVetIn" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>동물병원</button>
+<?php endif; ?>
+    </div>
+<?php endif; ?>
+    <button type="button" id="btnMap" class="hbtn hud-mapbtn" aria-pressed="false">지도</button>
+    <select id="soundSel" class="hud-sound" aria-label="소리 고르기"></select>
+  </div>
+
+  <!-- 왼쪽: 자동 걷기 -->
+  <button type="button" id="btnAuto" class="hbtn hud-auto" data-key="Q">자동 걷기</button>
+
+  <!-- 강아지: 이름표 아래 상태와 행복·체력 -->
+  <div class="hud-dog">
+    <span class="htag" id="hudName">강아지</span>
+    <div class="dcard">
+      <div class="dog-status" id="hudStatus">기다리는 중</div>
+      <div class="gauges">
+        <div class="gauge"><label>행복</label><div class="bar"><i id="barHappy"></i></div></div>
+        <div class="gauge"><label>체력</label><div class="bar energy"><i id="barEnergy"></i></div></div>
+        <div class="gauge"><label>수분</label><div class="bar water"><i id="barWater"></i></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 주변 지도 -->
+  <div class="hud-map" id="hudMap"><div class="mring"><canvas id="minimap" width="156" height="156"></canvas></div><span class="htag">지도</span></div>
+
+  <!-- 애견카페 문 앞에 서면 나오는 큰 버튼 (들어가기 / 나가기) -->
+  <button type="button" id="btnCafeGo" class="hbtn hbtn-go hidden" data-key="E">애견카페 들어가기</button>
+
+  <!-- 애견카페 안에서만: 나가기, 보호자 대화 -->
+  <div id="cafeBox" class="hidden">
+    <div class="cafe-row">
+      <button type="button" id="btnCafeOut" class="hbtn">카페 나가기</button>
+      <button type="button" id="chatToggle" class="hbtn" aria-expanded="true">대화<b id="chatBadge" class="hidden">0</b></button>
+    </div>
+    <div class="chat-box" id="chatBox">
+      <div class="chat-head"><b id="cafeTitle">애견카페</b><span id="cafeCount"></span></div>
+      <div class="chat-log" id="chatLog" aria-live="polite"></div>
+      <form id="chatForm" autocomplete="off"><input type="text" id="chatInput" maxlength="80" placeholder="보호자들과 이야기해 보세요" enterkeyhint="send" aria-label="대화 입력"><button type="submit" class="hbtn hbtn-go">보내기</button></form>
+      <p class="chat-note hidden" id="chatNote"></p>
+    </div>
+  </div>
+
+
+  <!-- 아래쪽 조작부: 마우스나 손가락으로 가운데 원을 끌어 이동, 양옆은 기능 버튼 -->
+  <!-- 개인기 -->
+  <!-- 지금 할 수 있는 행동(쓰다듬기, 치우기 등)도 같은 줄 맨 앞에 나온다 -->
+  <div id="tricks" aria-label="행동과 개인기">
+    <button type="button" id="hint" class="hidden"></button>
+    <button type="button" data-trick="sit"><kbd>1</kbd>앉아</button>
+    <button type="button" data-trick="paw"><kbd>2</kbd>손</button>
+    <button type="button" data-trick="jump"><kbd>3</kbd>점프</button>
+    <button type="button" data-trick="spin"><kbd>4</kbd>돌아</button>
+    <button type="button" data-act="water"><kbd>5</kbd>물 주기</button>
+  </div>
+  <div id="dock">
+    <div class="dock-side">
+      <button type="button" id="btnAutoPad" data-key="Q">자동<br>걷기</button>
+      <button type="button" id="btnRun" data-key="Shift">달리기</button>
+    </div>
+    <div id="joy" aria-label="이동 조이스틱">
+      <svg viewBox="0 0 140 140" aria-hidden="true">
+        <circle cx="70" cy="70" r="50" class="ring"/>
+        <path d="M70 12 l6 9 h-12z M70 128 l6 -9 h-12z M12 70 l9 -6 v12z M128 70 l-9 -6 v12z" class="arrow"/>
+      </svg>
+      <div id="joyKnob"></div>
+    </div>
+    <div class="dock-side">
+      <button type="button" id="btnBall" data-key="Space">공<br>던지기</button>
+      <button type="button" id="btnAct" data-key="E">행동</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<div id="shotLayer" class="shot-layer hidden">
+  <div class="shot-box">
+    <img id="shotImg" alt="산책 사진">
+    <p class="shot-state" id="shotState"></p>
+    <div class="shot-btns">
+      <a id="shotSave" class="btn btn-primary" download="dogwalk.png" href="#">기기에 저장</a>
+      <a id="shotAlbum" class="btn hidden" href="<?php echo h(url('photos.php')); ?>">사진첩 보기</a>
+      <button type="button" id="shotClose" class="btn">닫기</button>
+    </div>
+    <p class="shot-note">휴대폰에서는 사진을 길게 눌러 저장할 수도 있어요.</p>
+  </div>
+</div>
+<!-- 상점(가상 옷·모자, 포인트) 과 쇼핑몰(실제 상품): 위쪽 [상점] [쇼핑몰] 단추, 또는 가게 문 앞 [들어가기] 로 열린다 -->
+<?php if (setting('shop_on', '1') === '1'): ?>
+<div id="shopLayer" class="shop-layer hidden">
+  <div class="shop-box">
+    <div class="shop-head">
+      <b id="shopTitle"><?php echo h(setting('shop_name', '멍멍 애견상점')); ?></b>
+      <span id="shopPts" class="shop-pts"></span>
+      <button type="button" id="shopClose" class="btn">닫기</button>
+    </div>
+    <div class="shop-mall hidden" id="shopMallBar"></div>
+    <div class="shop-tabs" id="shopTabs"></div>
+    <div class="shop-grid" id="shopGrid"></div>
+    <p class="shop-note" id="shopNote"><?php echo $u ? '산 물건은 [입히기] 를 누르면 모든 강아지가 바로 입습니다.' : '로그인하면 포인트로 사서 입힐 수 있습니다.'; ?></p>
+  </div>
+</div>
+<?php endif; ?>
+<!-- AI 동물병원: 병원 문 앞 [들어가기] 로 열린다. 왼쪽 의사 선생님(3D), 오른쪽 AI 상담 -->
+<?php if (setting('vet_on', '1') === '1'): ?>
+<div id="vetLayer" class="vet-layer hidden">
+  <div class="vet-box">
+    <div class="vet-doc"><canvas id="vetCanvas"></canvas><span class="vet-doc-tag">AI 수의사 선생님</span></div>
+    <div class="vet-chat">
+      <div class="vet-head">
+        <b><?php echo h(setting('vet_name', '멍멍 동물병원')); ?> 상담실</b>
+        <span id="vetPts" class="vet-pts"></span>
+        <button type="button" id="vetClose" class="btn">나가기</button>
+      </div>
+      <div class="vet-log" id="vetLog" aria-live="polite"></div>
+      <div class="vet-chips" id="vetChips"><button type="button">산책 뒤에 발을 자꾸 핥아요</button><button type="button">사료를 잘 안 먹어요</button><button type="button">예방접종은 언제 하나요?</button></div>
+      <form id="vetForm" class="vet-form"><textarea id="vetQ" maxlength="400" rows="2" placeholder="궁금한 점을 적어 주세요 (Enter 로 보내기)"></textarea><button type="submit" id="vetSend" class="btn">보내기</button></form>
+      <p class="vet-note" id="vetNote"></p>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
+<div id="flash" class="flash" aria-hidden="true"></div>
+<div id="fade" aria-hidden="true"><span>애견카페</span></div>
+<div id="prep" class="prep" role="status" aria-live="polite">
+  <div class="prep-box">
+    <img src="<?php echo h(asset('assets/img/logo.png')); ?>" alt="" class="prep-logo">
+    <p class="prep-t">화면 준비 중</p>
+    <div class="prep-bar"><i id="prepBar"></i></div>
+    <p class="prep-s">산책길과 강아지를 불러오고 있어요</p>
+  </div>
+</div>
+<div id="toast"><span id="toastText"></span></div>
+
+<!-- 시작 화면 -->
+<div id="startLayer" class="layer home">
+  <div class="veil" aria-hidden="true"></div>
+
+  <header class="nav-pill">
+    <a class="logo" href="index.php"><img src="<?php echo h(asset('assets/img/logo_row.png')); ?>" alt="DogWalk"></a>
+    <nav class="nav-links">
+      <button type="button" id="btnHelp0" class="opt">산책 방법</button>
+      <button type="button" id="btnHistory0">산책 기록</button>
+      <span id="langSlot"></span>
+      <?php if ($u): ?>
+      <a href="walk.php" class="navlink opt">실제 산책</a>
+      <a href="photos.php" class="navlink opt">사진첩</a>
+      <a href="mypage.php" class="navlink me"><?php echo h($u['nickname']); ?> · <?php echo nf($u['points']); ?>P</a>
+      <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a><?php endif; ?>
+      <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">로그아웃</button></form>
+      <?php else: ?>
+      <a href="login.php" class="navlink">로그인</a>
+      <a href="register.php" class="navlink opt">회원가입</a>
+      <?php endif; ?>
+      <button type="button" id="btnStartNav" class="btn btn-primary sm">산책 시작</button>
+    </nav>
+  </header>
+
+  <!-- 첫 화면: 3D 장면 위에 올라가는 표지 -->
+  <section class="stage<?php echo $u ? ' member' : ''; ?>">
+    <img class="logo-big" src="<?php echo h(asset('assets/img/logo.png')); ?>" alt="DogWalk 3D 강아지 산책">
+    <p class="tagline"><?php echo nl2br(h(setting('hero_title'))); ?></p>
+    <?php foreach (flash_take() as $f): ?><p class="home-flash"><?php echo h($f[0]); ?></p><?php endforeach; ?>
+    <?php if ($needLogin): ?><p class="home-flash">산책하려면 <a href="login.php">로그인</a>해 주세요.</p><?php endif; ?>
+
+    <?php if ($u): ?>
+    <!-- 로그인한 회원: 고르는 칸을 첫 화면에 바로 펼친다 -->
+    <div class="panel">
+      <div class="picks" id="pickField">
+        <div class="dogpick wide"><span>강아지</span>
+          <div class="dogpick-list" id="dogPick" data-cur="<?php echo $dogM ? (int)$dogM['id'] : 0; ?>">
+            <?php foreach ($pick['dog'] as $m): $own = $m['price'] == 0 || $m['owned'] || $u['role'] === 'admin'; $on = $dogM && (int)$m['id'] === (int)$dogM['id']; ?>
+            <button type="button" class="dogcard<?php echo $on ? ' on' : ''; ?>" data-id="<?php echo (int)$m['id']; ?>"
+              data-url="<?php echo h(model_path($m['file_path'])); ?>" data-h="<?php echo (float)$m['height']; ?>" data-rot="<?php echo (float)$m['rot']; ?>"
+              data-walk="<?php echo (float)$m['walk_ref']; ?>" data-run="<?php echo (float)$m['run_ref']; ?>" data-name="<?php echo h($m['name']); ?>"
+              <?php echo $own ? '' : 'disabled'; ?> aria-pressed="<?php echo $on ? 'true' : 'false'; ?>" title="<?php echo h((string)$m['description']); ?>">
+              <?php if (!empty($m['thumb_path']) && model_file_ok($m['thumb_path'])): ?><img src="<?php echo h($m['thumb_path']); ?>" alt="" loading="lazy"><?php else: ?><i class="dogcard-blank"><?php echo h(mb_substr($m['name'], 0, 1)); ?></i><?php endif; ?>
+              <b><?php echo h($m['name']); ?></b><?php if (!$own): ?><small><?php echo nf($m['price']); ?>P · 내 정보에서 구입</small><?php endif; ?>
+            </button>
+            <?php endforeach; ?>
+          </div></div>
+        <?php foreach (array('owner' => array('보호자', 'owner_model', $ownM)) as $kind => $def): $curId = $def[2] ? (int)$def[2]['id'] : 0; ?>
+        <label><span><?php echo $def[0]; ?></span>
+          <select name="<?php echo $def[1]; ?>" data-cur="<?php echo $curId; ?>">
+            <?php foreach ($pick[$kind] as $m): $own = $m['price'] == 0 || $m['owned'] || $u['role'] === 'admin'; ?>
+            <option value="<?php echo (int)$m['id']; ?>" <?php echo (int)$m['id'] === $curId ? 'selected' : ''; ?> <?php echo $own ? '' : 'disabled'; ?>
+              data-url="<?php echo h(model_path($m['file_path'])); ?>" data-h="<?php echo (float)$m['height']; ?>" data-rot="<?php echo (float)$m['rot']; ?>"
+              data-walk="<?php echo (float)$m['walk_ref']; ?>" data-run="<?php echo (float)$m['run_ref']; ?>" data-name="<?php echo h($m['name']); ?>"><?php echo h($m['name'] . ($own ? '' : ' (' . nf($m['price']) . 'P · 내 정보에서 구입)')); ?></option>
+            <?php endforeach; ?>
+          </select></label>
+        <?php endforeach; ?>
+        <label><span>배경 코스</span>
+          <select name="course" data-cur="<?php echo (int)$course['id']; ?>">
+            <?php foreach ($courses as $c): ?><option value="<?php echo (int)$c['id']; ?>" <?php echo (int)$c['id'] === (int)$course['id'] ? 'selected' : ''; ?>><?php echo h($c['name']); ?></option><?php endforeach; ?>
+          </select></label>
+        <label><span>시간</span>
+          <select id="timeSelect" aria-label="산책 시간"><option value="day">낮</option><option value="sunset">노을</option><option value="night">밤</option></select></label>
+      </div>
+      <div class="chips" id="coatField">
+        <span>털 색</span>
+        <div class="chips" id="coatChoices" style="margin-top:0">
+          <button type="button" data-coat="none"><i class="orig"></i>원래 색</button>
+          <?php foreach ($colors as $c): ?><button type="button" data-coat="<?php echo h($c[0]); ?>"><i style="background:<?php echo h($c[2]); ?>"></i><?php echo h($c[1]); ?></button><?php endforeach; ?>
+        </div>
+      </div>
+    </div>
+    <?php else: ?>
+    <?php $acts = array_values(array_filter(array_map('trim', preg_split('/[\r\n]+/', (string)setting('hero_acts'))), 'strlen'));
+      shuffle($acts);                                      // 들어올 때마다 다른 차례로 보여 준다 ?>
+    <?php if ($acts): ?>
+    <p class="stage-label">할 수 있는 것</p>
+    <div class="acts" id="actsBox" aria-label="할 수 있는 것 (옆으로 넘겨 보기)">
+      <div class="acts-track" id="actsTrack"><?php foreach ($acts as $a): ?><span><?php echo h($a); ?></span><?php endforeach; ?></div>
+    </div>
+    <?php endif; ?>
+    <div class="seg" id="timeChoices">
+      <button type="button" data-time="day"><i class="sun"></i>낮</button>
+      <button type="button" data-time="sunset"><i class="dusk"></i>노을</button>
+      <button type="button" data-time="night"><i class="moon"></i>밤</button>
+    </div>
+    <?php endif; ?>
+
+    <div class="start-form">
+      <div class="namerow">
+        <span class="namelab">강아지 이름</span>
+        <input type="text" id="dogName" maxlength="12" placeholder="이름을 적어 주세요" autocomplete="off" aria-label="강아지 이름">
+      </div>
+      <button type="button" id="btnStart" class="btn-go"><?php echo $u ? '산책 시작' : '산책 경험해보기'; ?></button>
+    </div>
+    <?php if ($u): ?>
+    <!-- 휴대폰에서만 보이는 칸: 밖에서 실제로 걷는 산책 재기 (로그인한 회원) -->
+    <a class="real-cta" href="<?php echo h(url('walk.php')); ?>">
+      <b>실제 산책 재기</b><span>휴대폰을 들고 밖에서 걸으면 시간 · 거리 · 걸은 길이 기록됩니다</span>
+    </a>
+    <?php endif; ?>
+    <a class="cue" href="#more"><?php echo $u ? '조작 방법과 기능' : '회원 기능 보기'; ?><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></a>
+  </section>
+
+  <!-- 아래 칸: 회원이 쓸 수 있는 기능 -->
+  <section class="more" id="more">
+    <div class="more-in">
+      <p class="eyebrow"><?php echo $u ? '산책 준비' : '회원 기능'; ?></p>
+      <h2><?php echo $u ? '이렇게 걷습니다' : '회원가입하면 이런 것들을 할 수 있어요'; ?></h2>
+      <p class="more-lead"><?php echo h(setting('hero_lead')); ?><?php if (!$u): ?> 지금은 기본 강아지로 걷는 체험 산책입니다. 가입하면 아래 기능이 모두 열립니다.<?php endif; ?></p>
+
+      <?php if ($u): ?>
+      <div class="keys wide">
+        <span class="key"><b>W</b><b>A</b><b>S</b><b>D</b><em>이동</em></span>
+        <span class="key"><b class="w">마우스</b><em>둘러보기</em></span>
+        <span class="key"><b class="w">Shift</b><em>달리기</em></span>
+        <span class="key"><b class="w">Space</b><em>공 던지기</em></span>
+        <span class="key"><b>E</b><em>쓰다듬기 · 치우기</em></span>
+        <span class="key"><b>Q</b><em>자동 걷기</em></span>
+      </div>
+      <div class="segrow">
+        <span class="stage-label">시간</span>
+        <div class="seg" id="timeChoices">
+          <button type="button" data-time="day"><i class="sun"></i>낮</button>
+          <button type="button" data-time="sunset"><i class="dusk"></i>노을</button>
+          <button type="button" data-time="night"><i class="moon"></i>밤</button>
+        </div>
+        <span class="stage-hint">또는 <b>N</b> 키</span>
+      </div>
+      <?php else: ?>
+      <div class="chips hidden" id="coatField"><div id="coatChoices"></div></div>
+      <?php endif; ?>
+
+      <div class="feats">
+        <article class="feat">
+          <h3>강아지 <?php echo count($dogNames); ?>종</h3>
+          <p><?php echo h(implode(' · ', $dogNames)); ?> 가운데에서 고릅니다.</p>
+        </article>
+        <article class="feat">
+          <h3>털 색 <?php echo count($colors); ?>가지</h3>
+          <p>같은 강아지도 <?php echo h(implode(' · ', $colorNames)); ?>으로 바꿔 걸을 수 있습니다.</p>
+        </article>
+        <article class="feat">
+          <h3>배경 코스 <?php echo count($courseNames); ?>곳</h3>
+          <p><?php echo h(implode(' · ', array_slice($courseNames, 0, 3))) . (count($courseNames) > 3 ? ' 외 ' . (count($courseNames) - 3) . '곳' : ''); ?>. 출발 지점과 하늘이 모두 달라집니다.</p>
+        </article>
+        <?php if (setting('cafe_on', '1') === '1'): ?>
+        <article class="feat">
+          <h3><?php echo h(setting('cafe_name', '멍멍 애견카페')); ?></h3>
+          <p>코스 중간의 카페에 들어가면 목줄을 풀고 뛰어놀고, 보호자끼리 이야기를 나눕니다.</p>
+        </article>
+        <?php endif; ?>
+        <article class="feat">
+          <h3>기록과 포인트</h3>
+          <p>걸은 거리 · 시간 · 점수가 남고, 쌓인 포인트로 새 강아지를 데려옵니다.</p>
+        </article>
+        <?php if (setting('presence', '1') === '1'): ?>
+        <article class="feat">
+          <h3>같은 시간의 다른 회원</h3>
+          <p>같은 코스를 걷는 다른 회원이 실루엣으로 함께 보입니다.</p>
+        </article>
+        <?php endif; ?>
+        <?php if ($js['shop'] !== null): ?>
+        <article class="feat">
+          <h3>옷 · 모자 · 선글라스 입히기</h3>
+          <p>산책 포인트로 상점에서 조끼, 모자, 하트 선글라스 같은 물건을 사서 내 강아지에게 입힙니다. 한 번 사면 어느 강아지에게나 맞습니다.</p>
+        </article>
+        <?php endif; ?>
+        <?php if (setting('mall_url', '') !== '' || (int)val("SELECT COUNT(*) FROM dw_items WHERE kind = 'link' AND is_active = 1") > 0): ?>
+        <article class="feat">
+          <h3><?php echo h(setting('mall_name', '쇼핑몰')); ?></h3>
+          <p>게임 속 옷과 닮은 실제 반려견 용품을 [쇼핑몰] 단추에서 바로 보고 살 수 있습니다.</p>
+        </article>
+        <?php endif; ?>
+        <?php if ($js['vet'] !== null): ?>
+        <article class="feat">
+          <h3>AI 동물병원 상담</h3>
+          <p>길가의 <?php echo h(setting('vet_name', '멍멍 동물병원')); ?>에 들어가면 AI 수의사 선생님이 우리 강아지 건강 · 먹이 · 행동 고민에 답해 줍니다.</p>
+        </article>
+        <?php endif; ?>
+        <article class="feat">
+          <h3>진짜 산책 기록</h3>
+          <p>휴대폰을 들고 밖에서 걸으면 시간 · 거리 · 걸은 길이 지도에 남고, 걸은 만큼 포인트도 쌓입니다.</p>
+        </article>
+        <article class="feat">
+          <h3>산책 사진첩</h3>
+          <p>산책하다 [사진]을 누르면 강아지와 풍경이 찍혀 내 사진첩에 모입니다.</p>
+        </article>
+        <article class="feat">
+          <h3>개인기와 교감</h3>
+          <p>앉아 · 손 · 점프 · 돌아 개인기, 쓰다듬기, 공 던지기, 물 주기로 행복 · 체력 · 수분을 챙겨 줍니다.</p>
+        </article>
+      </div>
+
+      <div class="strip">
+        <div><b id="statWalks">0회</b><span>누적 산책</span></div>
+        <div><b id="statDist">0 m</b><span>누적 거리</span></div>
+        <?php if ($u): ?>
+        <div class="strip-cta"><a class="btn-line" href="mypage.php">내 정보 · 포인트</a></div>
+        <?php else: ?>
+        <div class="strip-cta"><a class="btn-go sm" href="register.php">회원가입</a><a class="btn-line" href="login.php">로그인</a></div>
+        <?php endif; ?>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-in">
+      <h2><?php echo h(setting('foot_title')); ?></h2>
+      <div class="foot-grid">
+        <div><h4>이동</h4><p><b>W A S D</b>걷기</p><p><b>Shift</b>달리기</p><p><b>Q</b>자동 걷기</p></div>
+        <div><h4>시점</h4><p><b>드래그</b>둘러보기</p><p><b>휠</b>확대 / 축소</p></div>
+        <div><h4>함께 하기</h4><p><b>Space</b>공 던지기</p><p><b>E</b>쓰다듬기, 치우기, 벤치</p></div>
+        <div><h4>모바일</h4><p><b>조이스틱</b>이동</p><p><b>버튼</b>달리기, 공, 행동</p></div>
+      </div>
+      <div class="foot-bottom">
+        <img class="foot-logo" src="<?php echo h(asset('assets/img/logo_row.png')); ?>" alt="DogWalk">
+        <span><?php echo h($title); ?> · 3D 강아지 산책</span>
+      </div>
+      <?php echo company_block(); ?>
+    </div>
+  </footer>
+</div>
+
+<!-- 산책 결과 -->
+<div id="resultLayer" class="layer hidden">
+  <div class="sheet">
+    <p class="eyebrow">Walk report</p>
+    <h2 id="resTitle">산책 완료</h2>
+    <div class="score-row">
+      <div class="score-orb">
+        <svg viewBox="0 0 192 192" aria-hidden="true"><path d="M12 120 C 0 40, 80 -10, 150 26 S 200 130, 150 170"/></svg>
+        <div class="disc"><b id="resScore">0</b><span>점</span></div>
+      </div>
+      <p id="resComment"></p>
+    </div>
+    <div class="res-grid">
+      <div><span>거리</span><b id="resDist"></b></div>
+      <div><span>시간</span><b id="resTime"></b></div>
+      <div><span>간식</span><b id="resTreats"></b></div>
+      <div><span>공놀이</span><b id="resFetch"></b></div>
+      <div><span>배변 처리</span><b id="resClean"></b></div>
+      <div><span>행복도</span><b id="resHappy"></b></div>
+    </div>
+    <p class="save-msg" id="resSave"></p>
+    <div class="sheet-btns">
+      <button type="button" id="btnAgain" class="btn btn-primary lg">다시 산책하기</button>
+      <button type="button" id="btnHistory1" class="btn btn-secondary lg">산책 기록</button>
+    </div>
+  </div>
+</div>
+
+<!-- 산책 기록 -->
+<div id="historyLayer" class="layer hidden">
+  <div class="sheet wide">
+    <p class="eyebrow">History</p>
+    <h2>산책 기록</h2>
+    <p id="histSummary"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>날짜</th><th>이름</th><th>거리</th><th>시간</th><th>간식</th><th>점수</th></tr></thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+    <div class="sheet-btns">
+      <button type="button" id="btnHistClose" class="btn btn-primary">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 도움말 -->
+<div id="helpLayer" class="layer hidden">
+  <div class="sheet wide">
+    <p class="eyebrow">Guide</p>
+    <h2>산책 방법</h2>
+    <ul class="help">
+      <li><b>이동</b><span>W A S D 또는 방향키 (모바일은 왼쪽 아래 조이스틱), Shift를 누르면 달립니다.</span></li>
+      <li><b>시점</b><span>화면을 드래그하면 돌아가고, 휠로 확대/축소합니다.</span></li>
+      <li><b>간식</b><span>강변 길의 뼈다귀 근처를 지나가면 강아지가 찾아 먹습니다.</span></li>
+      <li><b>냄새 맡기</b><span>강아지가 덤불이나 가로등에 멈추면 잠시 기다려 주세요. 행복도가 오릅니다.</span></li>
+      <li><b>자동 걷기</b><span>Q 또는 자동 걷기 버튼. 보행로를 따라 알아서 걷고, 방향키를 누르면 꺼집니다.</span></li>
+      <li><b>공 던지기</b><span>Space를 누르면 줄이 길어지고 강아지가 공을 물어 옵니다. 돌아오면 앉아서 받습니다.</span></li>
+      <li><b>개인기</b><span>앉아, 손, 점프, 돌아. 아래쪽 [행동] 버튼을 누르면 나오는 메뉴에서 고르거나 숫자 1~4를 누르면 강아지가 보호자 앞으로 와서 합니다.</span></li>
+      <li><b>물 주기</b><span>걷다 보면 수분이 줄어듭니다. [행동] 메뉴의 물 주기 또는 숫자 5를 누르면 보호자가 물그릇을 내밀고 강아지가 다가와 마십니다. 수분이 차고 체력도 조금 돌아옵니다.</span></li>
+      <?php if (setting('cafe_on', '1') === '1'): ?><li><b>애견카페</b><span>코스 중간에 있는 카페 문 앞에서 [행동]을 누르면 들어갑니다. 안에서는 목줄을 풀어 강아지가 마음껏 뛰어놀고 급수대에서 스스로 물을 마십니다. 같은 카페에 있는 회원과 대화할 수 있고(Enter), [카페 나가기]를 누르면 산책길로 돌아옵니다.</span></li><?php endif; ?>
+      <li><b>행동 (E)</b><span>배변 치우기, 강아지 쓰다듬기. 벤치는 의자 위에 뜨는 [쉬기]를 누르면 앉고, 일어날 때는 [행동]입니다.</span></li>
+      <li><b>사진 (P)</b><span>오른쪽 위 [사진]을 누르면 지금 화면을 담습니다. 조작 버튼은 빠지고 아래에 이름과 코스, 걸은 거리, 날짜가 붙습니다. [사진 저장]으로 내려받으세요.</span></li>
+      <li><b>체력</b><span>체력이 떨어지면 강아지가 느려집니다. 벤치에 앉아 쉬면 회복됩니다.</span></li>
+    </ul>
+    <div class="sheet-btns">
+      <button type="button" id="btnHelpClose" class="btn btn-primary">확인</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// '할 수 있는 것' 칸: 한 줄로 늘어서 천천히 옆으로 흘러간다. 손가락·마우스로 밀어 넘길 수 있고, 손대는 동안은 멈춘다
+(function () {
+  var box = document.getElementById('actsBox'), tr = document.getElementById('actsTrack');
+  if (!box || !tr) { return; }
+  var orig = tr.innerHTML;
+  var one = tr.scrollWidth || 1, k = Math.max(1, Math.ceil((box.clientWidth + 40) / one)), rep = '';
+  for (var i = 0; i < k; i++) { rep += orig; }                 // 칸보다 길게 이어 붙이고, 그 줄을 다시 두 번 (끝없이 돈다)
+  tr.innerHTML = rep + rep;
+  Array.prototype.slice.call(tr.children, orig.split('<span').length - 1).forEach(function (el) { el.setAttribute('aria-hidden', 'true'); });
+  var hold = 0, drag = null, last = 0, pos = 0, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function half() { return tr.scrollWidth / 2; }
+  function wrap() { var h = half(); if (h > 0) { if (box.scrollLeft >= h) { box.scrollLeft -= h; } else if (box.scrollLeft <= 0) { box.scrollLeft += h; } } }
+  function tick(t) {
+    var dt = last ? Math.min(250, t - last) : 16; last = t;   // 화면이 버벅여도 같은 빠르기로 흐른다
+    if (!hold && !drag && !still && !document.hidden) { var h = half(); pos += dt * 0.032; if (h > 0 && pos >= h) { pos -= h; } box.scrollLeft = pos; }   // pos 는 소수까지 따로 센다 (scrollLeft 는 정수로 잘린다)
+    requestAnimationFrame(tick);
+  }
+  box.addEventListener('mouseenter', function () { hold = 1; });
+  box.addEventListener('mouseleave', function () { hold = 0; pos = box.scrollLeft; });
+  box.addEventListener('touchstart', function () { hold = 1; }, { passive: true });
+  box.addEventListener('touchend', function () { setTimeout(function () { hold = 0; pos = box.scrollLeft; }, 1200); }, { passive: true });
+  box.addEventListener('scroll', function () { if (hold || drag) { wrap(); pos = box.scrollLeft; } }, { passive: true });
+  box.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') { return; } drag = { x: e.clientX, s: box.scrollLeft }; box.classList.add('drag'); });
+  window.addEventListener('pointermove', function (e) { if (!drag) { return; } box.scrollLeft = drag.s - (e.clientX - drag.x); wrap(); drag.s = box.scrollLeft + (e.clientX - drag.x); });
+  window.addEventListener('pointerup', function () { if (drag) { drag = null; box.classList.remove('drag'); pos = box.scrollLeft; } });
+  box.addEventListener('wheel', function (e) { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { box.scrollLeft += e.deltaY; wrap(); e.preventDefault(); } }, { passive: false });
+  box.scrollLeft = pos = 1;
+  requestAnimationFrame(tick);
+})();
+// 혹시 3D 가 뜨지 않더라도 화면이 덮인 채로 남지 않게 (비상용)
+(function () {
+  var p = document.getElementById('prep');
+  if (p) { setTimeout(function () { p.classList.add('off'); setTimeout(function () { p.style.display = 'none'; }, 500); }, 20000); }
+})();
+</script>
+<?php if ($needLogin): ?><script>document.addEventListener('click', function (e) { var b = e.target.closest('#btnStart, #btnStartNav, #btnStartSat, [data-start]'); if (b) { e.stopImmediatePropagation(); e.preventDefault(); location.href = 'login.php'; } }, true);</script><?php endif; ?>
+<?php echo app_script(); ?>
+<script>window.DOGWALK_CFG = <?php echo json_encode($js, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
+<script type="module" src="<?php echo h(asset('assets/js/game.js')); ?>"></script>
+</body>
+</html>

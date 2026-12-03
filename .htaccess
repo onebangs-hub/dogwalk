@@ -1,0 +1,4 @@
+Options -Indexes
+<FilesMatch "^(config\.php|schema\.sql|install\.lock|README\.txt)$">
+  Require all denied
+</FilesMatch>

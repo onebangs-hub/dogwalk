@@ -1,0 +1,11 @@
+# 그림·모델·스크립트는 주소에 ?v= 가 붙어 있어 내용이 바뀌면 주소도 바뀐다.
+# 그래서 브라우저가 오래 들고 있어도 안전하다 (두 번째 접속부터는 내려받지 않는다).
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresDefault "access plus 30 days"
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "\.(glb|gltf|png|jpg|jpeg|webp|gif|svg|css|js|mp3|ogg|woff2?)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
