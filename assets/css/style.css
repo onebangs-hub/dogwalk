@@ -339,6 +339,19 @@ button { font-family: var(--font); cursor: pointer; color: var(--ink); }
 #chatToggle[aria-expanded="true"] { background: var(--g-soft); }
 .chat-box { width: 100%; border-radius: 18px; background: var(--g-cream); border: var(--g-line); box-shadow: var(--g-drop); overflow: hidden; }
 #cafeBox.closed .chat-box { display: none; }
+/* 카페 주문 메뉴 (의자에 앉았을 때) */
+.cafe-menu { width: 100%; border-radius: 18px; background: var(--g-cream); border: var(--g-line); box-shadow: var(--g-drop); overflow: hidden; }
+.cafe-menu .cm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 14px 8px; background: var(--g-green-d); color: #f3fbe6; }
+.cafe-menu .cm-head b { font-size: 14px; font-weight: 800; letter-spacing: .04em; }
+.cafe-menu .cm-head span { font-size: 12px; font-weight: 700; opacity: .88; }
+.cafe-menu .cm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px; }
+.cafe-menu .cm-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 6px; border: 0; border-radius: 12px; background: transparent; color: var(--g-ink); font: inherit; font-size: 11.5px; font-weight: 800; line-height: 1.2; cursor: pointer; word-break: keep-all; text-align: center; }
+.cafe-menu .cm-item:hover, .cafe-menu .cm-item:focus-visible { background: rgba(27, 74, 42, .09); outline: none; }
+.cafe-menu .cm-item:active { transform: scale(.95); }
+.cafe-menu .cm-item img { width: 48px; height: 48px; object-fit: contain; }
+.cafe-menu .cm-clear i { display: grid; place-items: center; width: 48px; height: 48px; font-style: normal; font-size: 20px; color: rgba(27, 74, 42, .55); }
+.cafe-menu .cm-clear span { color: rgba(27, 74, 42, .7); }
+#btnOrder[aria-expanded="true"] { background: var(--g-soft); }
 .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 14px 8px; background: var(--g-green-d); color: #f3fbe6; }
 .chat-head b { font-size: 14px; font-weight: 800; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-head span { font-size: 12px; font-weight: 700; opacity: .88; white-space: nowrap; }
@@ -791,12 +804,12 @@ td.empty { text-align: center; color: var(--slate); padding: 40px 0; font-weight
   /* 메뉴: 글자만 (세로줄) */
   .hud-btns { right: 9px; top: 5px; gap: 0; align-items: flex-end; }
   .hud-pair { display: contents; }
-  .hud-btns .hbtn, .hud-btns .hud-sound, .hud-btns .hbtn:nth-child(n), #cafeBox .cafe-row #chatToggle {
+  .hud-btns .hbtn, .hud-btns .hud-sound, .hud-btns .hbtn:nth-child(n), #cafeBox .cafe-row #chatToggle, #cafeBox .cafe-row #btnOrder {
     height: 25px; padding: 0 1px 0 5px; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none;
     color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0; text-shadow: var(--out); gap: 0;
   }
-  .hud-btns .hbtn:hover, .hud-btns .hud-sound:hover, #cafeBox .cafe-row #chatToggle:hover { background: none; }
-  .hud-btns .hbtn:active, #cafeBox .cafe-row #chatToggle:active { transform: none; box-shadow: none; opacity: .6; }
+  .hud-btns .hbtn:hover, .hud-btns .hud-sound:hover, #cafeBox .cafe-row #chatToggle:hover, #cafeBox .cafe-row #btnOrder:hover { background: none; }
+  .hud-btns .hbtn:active, #cafeBox .cafe-row #chatToggle:active, #cafeBox .cafe-row #btnOrder:active { transform: none; box-shadow: none; opacity: .6; }
   .hud-btns .hbtn svg { display: none; }
   .hud-btns .hbtn.hbtn-go, .hud-btns .hbtn.hbtn-go:hover { background: none; color: #c6ffad; }
   .hud-btns .hbtn.on, .hud-btns .hbtn.on:hover { background: none; color: #ffe58a; }
@@ -820,8 +833,13 @@ td.empty { text-align: center; color: var(--slate); padding: 40px 0; font-weight
   #cafeBox { top: 134px; right: 9px; }
   #cafeBox .cafe-row { gap: 10px; align-items: center; }
   #cafeBox .cafe-row #btnCafeOut { height: 27px; padding: 0 12px; font-size: 12px; border-width: 2px; }
-  #cafeBox .cafe-row #chatToggle[aria-expanded="true"] { background: none; color: #ffe58a; }
+  #cafeBox .cafe-row #chatToggle[aria-expanded="true"], #cafeBox .cafe-row #btnOrder[aria-expanded="true"] { background: none; color: #ffe58a; }
   #chatToggle b { margin-left: 4px; }
+  .cafe-menu { border-width: 2px; border-radius: 12px; }
+  .cafe-menu .cm-head { padding: 5px 10px; }
+  .cafe-menu .cm-grid { padding: 5px; gap: 2px; }
+  .cafe-menu .cm-item { font-size: 10.5px; padding: 3px 1px 4px; }
+  .cafe-menu .cm-item img, .cafe-menu .cm-clear i { width: 36px; height: 36px; }
 }
 /* 가로로 든 휴대폰(높이가 낮을 때): 메뉴는 위쪽 오른쪽에 한 줄로 */
 @media (max-height: 480px) {

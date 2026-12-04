@@ -2,6 +2,7 @@
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
  *  51: 지금 접속한 사람 수 (dw_online: 기기마다 마지막으로 화면을 연 시각)
+ *  54: 애견카페 주문 - 탁자에 놓인 음료·빵(dw_presence.food, 쉼표로 이은 메뉴 코드 최대 3개)
  *  53: 맞춤 굿즈 - 강아지 사진으로 옷·가방 만들기 요청 (dw_goods_products 상품, dw_goods_styles 디자인 스타일, dw_goods_orders 요청,
  *      dw_goods_msgs 대화, dw_goods_files 올린 사진·시안). 사진은 data/goods/ 에 두고 goods_file.php 로만 보여 준다
  *  52: 산책이야기 예시 쪽지 (dw_stories.sample = 1, 작성자는 '도그워크 예시'로 보인다. 관리자 > 산책이야기에서 한 번에 내릴 수 있다)
@@ -749,6 +750,9 @@ function dw_migrate($from)
                 q('INSERT INTO dw_goods_styles (name, description, sort) VALUES (?, ?, ?)', array($s[0], $s[1], $i + 1));
             }
         }
+    }
+    if ($from < 54) {                                  // 애견카페 주문
+        if (!dw_has_column('dw_presence', 'food')) { db()->exec("ALTER TABLE dw_presence ADD COLUMN food VARCHAR(40) NOT NULL DEFAULT ''"); }
     }
     set_setting('schema_ver', DW_SCHEMA);
 }

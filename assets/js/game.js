@@ -5358,6 +5358,7 @@ function presenceSend(leave) {
     const F = dog.free, ps = F && dog.state === 'free' ? F.pose : dog.state === 'pet' ? 'rest' : null;
     body.cafe = 1; body.since = cafe.last; body.pose = dog.drinking ? 3 : ps === 'sniff' ? 2 : ps ? 1 : 0;
     body.seat = cafe.seat;                                    // 앉은 파라솔 의자 (0 = 서 있음)
+    if (cafe.seat && cafe.myFood.length) body.food = cafe.myFood.join(',');   // 탁자에 놓인 주문
   }
   fetch(CFG.api + '?action=presence', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body), keepalive: !!leave })
     .then((r) => r.json()).then((j) => {
@@ -5518,6 +5519,7 @@ function cafeTableMates(table) { const l = []; cafe.others.forEach((O) => { if (
 /* 대화 칸: 의자에 앉아 있을 때만 쓸 수 있다 */
 function cafeChatMode() {
   const can = !!CFG.cafe.chat, on = can && cafe.seat > 0;
+  show('btnOrder', cafe.seat > 0); if (!cafe.seat) cafeMenuOpen(false);
   show('chatForm', on); show('chatNote', !on); $('chatBox').classList.toggle('guest', !on);
   $('chatNote').textContent = !CFG.login ? '화면을 새로 고치면 다른 보호자와 대화할 수 있어요.' : !can ? '지금은 대화를 쓸 수 없습니다.' : '파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있어요.';
   if (!on && document.activeElement === $('chatInput')) $('chatInput').blur();
@@ -5537,11 +5539,96 @@ function cafeSit(s) {
 function cafeUnsit(b, lost) {
   owner.pos.set(b.x - Math.sin(b.heading) * 0.75, 0, b.z - Math.cos(b.heading) * 0.75);     // 탁자 반대쪽으로 일어선다
   cafeCollide(owner.pos, 0.35, false);
-  cafe.seat = 0; cafe.last = -1;
+  cafe.seat = 0; cafe.last = -1; foodClearMine();
   if (!cafe.inside) return;
   cafeChatMode();
   chatLine({ sys: 1, msg: lost ? '다른 보호자가 먼저 앉은 자리예요. 다른 의자에 앉아 주세요.' : '자리에서 일어났어요.' });
   presenceSend(false);
+}
+
+/* ---------- 카페 주문: 의자에 앉아 음료·빵을 시키면 잠시 뒤 내 앞 탁자에 놓인다 (무료, 한 자리에 3개까지, 넘치면 먼저 시킨 것부터 치운다).
+   모델은 Blender 로 실제 크기(컵 지름 8cm 안팎)로 만들었고, 게임 속 사람·탁자에 맞게 FOOD_SCALE 배로 키워 놓는다.
+   같은 카페의 다른 보호자에게도 presence(food) 로 보여 준다 ---------- */
+const CAFE_MENU = [
+  { id: 'coffee', name: '아메리카노' }, { id: 'latte', name: '카페라떼' }, { id: 'juice', name: '오렌지주스' }, { id: 'smoothie', name: '딸기스무디' },
+  { id: 'croissant', name: '크루아상' }, { id: 'cake', name: '조각케이크' }, { id: 'dogcookie', name: '강아지 간식' },
+];
+const FOOD_DIR = 'assets/models/cafe/food/', FOOD_MAX = 3, FOOD_SCALE = 1.5, FOOD_TOP = 0.768, FOOD_WAIT = 2600;
+const foodProto = {};
+cafe.food = new Map(); cafe.myFood = []; cafe.orders = 0;
+function foodModel(code) {
+  if (!foodProto[code]) foodProto[code] = glbScene(FOOD_DIR + code + '.glb');
+  return foodProto[code];
+}
+/* key 의 자리(seatId) 앞 탁자 위에 list(쉼표로 이은 메뉴 코드)를 놓는다. 바뀐 게 없으면 그대로 둔다 */
+function foodShow(key, seatId, list) {
+  const sig = seatId + ':' + (list || ''); let F = cafe.food.get(key);
+  if (F && F.sig === sig) return;
+  const old = F ? F.items : {};
+  if (F && cafe.group) cafe.group.remove(F.group);
+  cafe.food.delete(key);
+  const S = seatId ? CAFE_SEATS[seatId - 1] : null;
+  if (!S || !list || !cafe.group) return;
+  const T = CAFE_TABLES[S.table - 1], sx = S.x, sz = S.z - CAFE_Z, L = Math.hypot(sx - T[0], sz - T[1]) || 1;
+  const ux = (sx - T[0]) / L, uz = (sz - T[1]) / L, codes = list.split(',').filter((c) => CAFE_MENU.some((m) => m.id === c)).slice(0, FOOD_MAX);
+  const g = new THREE.Group(); F = { sig, group: g, items: {} }; cafe.food.set(key, F); cafe.group.add(g);
+  const gap = 0.2, mid = (codes.length - 1) / 2;
+  codes.forEach((c, i) => {
+    const k = c + '#' + codes.slice(0, i).filter((x) => x === c).length;   // 같은 메뉴를 두 번 시켜도 따로 센다
+    const off = (i - mid) * gap, r = 0.33;
+    const px = T[0] + ux * r - uz * off, pz = T[1] + uz * r + ux * off;
+    F.items[k] = 1;
+    foodModel(c).then((proto) => {
+      if (!proto || cafe.food.get(key) !== F) return;
+      const m = proto.clone(true);
+      m.position.set(px, FOOD_TOP, pz); m.rotation.y = Math.atan2(ux, uz) + (c === 'croissant' || c === 'dogcookie' ? 0.5 : 0);
+      m.userData.pop = old[k] ? 1 : 0; m.scale.setScalar(FOOD_SCALE * (old[k] ? 1 : 0.01));
+      g.add(m);
+    });
+  });
+}
+function foodTick(dt) {                                        // 새로 놓인 것은 살짝 튀어 오르며 나타난다
+  cafe.food.forEach((F) => F.group.children.forEach((m) => {
+    if (m.userData.pop >= 1) return;
+    const t = m.userData.pop = Math.min(1, m.userData.pop + dt * 2.6);
+    m.scale.setScalar(FOOD_SCALE * Math.max(0.01, t + Math.sin(t * Math.PI) * 0.18));
+  }));
+}
+function foodClearMine() { cafe.myFood = []; cafe.orders++; foodShow('me', 0, ''); }
+function withIga(name) {                                       // 받침에 맞는 '이/가'
+  const c = String(name).charCodeAt(String(name).length - 1);
+  return name + (c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '이' : '가');
+}
+function cafeMenuOpen(on) {
+  const P = $('cafeMenu'); if (!P) return;
+  if (on && !P.children.length) {
+    const h = document.createElement('div'); h.className = 'cm-head'; h.innerHTML = '<b>카페 메뉴</b><span>무료 · 탁자에 ' + FOOD_MAX + '개까지</span>'; P.appendChild(h);
+    const grid = document.createElement('div'); grid.className = 'cm-grid'; P.appendChild(grid);
+    CAFE_MENU.forEach((m) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cm-item';
+      const im = document.createElement('img'); im.src = FOOD_DIR + m.id + '.png'; im.alt = ''; im.width = 48; im.height = 48;
+      const s = document.createElement('span'); s.textContent = m.name;
+      b.append(im, s); b.addEventListener('click', () => cafeOrder(m)); grid.appendChild(b);
+    });
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'cm-item cm-clear'; c.innerHTML = '<i>✕</i><span>탁자 치우기</span>';
+    c.addEventListener('click', () => { cafeMenuOpen(false); if (!cafe.myFood.length) return; foodClearMine(); chatLine({ sys: 1, msg: '탁자를 치웠어요.' }); presenceSend(false); });
+    grid.appendChild(c);
+  }
+  show('cafeMenu', !!on); $('btnOrder').setAttribute('aria-expanded', on ? 'true' : 'false');
+}
+function cafeOrder(m) {
+  if (!cafe.inside || !cafe.seat) return;
+  cafeMenuOpen(false);
+  const seat = cafe.seat, n = cafe.orders;
+  chatLine({ sys: 1, msg: m.name + ' 주문했어요. 잠시만 기다려 주세요.' });
+  setTimeout(() => {
+    if (!cafe.inside || cafe.seat !== seat || cafe.orders !== n) return;   // 그사이 일어났거나 나갔다
+    cafe.myFood.push(m.id); while (cafe.myFood.length > FOOD_MAX) cafe.myFood.shift();
+    foodShow('me', seat, cafe.myFood.join(','));
+    chatLine({ sys: 1, msg: m.name + ' 나왔어요. 맛있게 드세요!' });
+    if (m.id === 'dogcookie') chatLine({ sys: 1, msg: withIga(game.name || '강아지') + ' 꼬리를 흔들어요.' });
+    presenceSend(false);
+  }, FOOD_WAIT);
 }
 
 function cafeCollide(pos, radius, dogLike) {
@@ -6559,9 +6646,10 @@ function otherDrop(id) {
   const O = cafe.others.get(id); if (!O) return;
   scene.remove(O.man); tagDrop(O.tag); tagDrop(O.say);
   O.man.traverse((n) => { if (n.isSkinnedMesh && n.skeleton && !n.userData.outline) n.skeleton.dispose(); });
-  dogDrop(O.dog); cafe.others.delete(id);
+  dogDrop(O.dog); cafe.others.delete(id); foodShow('o' + id, 0, '');
 }
 function cafeOthers(dt) {
+  foodTick(dt);
   cafe.others.forEach((O) => {
     const o = O.to, m = O.man.position, D = O.dog;
     let sp = 0, dsp = 0;
@@ -6594,6 +6682,7 @@ function cafeSync(j, sentSeat) {
       else if (was === myTable) chatLine({ sys: 1, msg: O.name + '님이 자리에서 일어났어요.' });
     }
     otherTake(O, o);
+    foodShow('o' + o.id, o.seat || 0, o.seat ? (o.food || '') : '');
   });
   Array.from(cafe.others.keys()).forEach((id) => { if (!seen[id]) { chatLine({ sys: 1, msg: cafe.others.get(id).name + '님이 나갔어요.' }); otherDrop(id); } });
   cafe.synced = true;
@@ -6640,6 +6729,7 @@ function chatSend() {
 if (cafe.on) {
   $('chatForm').addEventListener('submit', (e) => { e.preventDefault(); chatSend(); });
   $('chatToggle').addEventListener('click', () => chatOpen(!chat.open));
+  $('btnOrder').addEventListener('click', () => cafeMenuOpen($('cafeMenu').classList.contains('hidden')));
   $('btnCafeOut').addEventListener('click', () => cafeLeave());
   $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') e.target.blur(); e.stopPropagation(); });
   $('chatInput').addEventListener('keyup', (e) => e.stopPropagation());
@@ -6682,7 +6772,7 @@ function cafeEnter() {
 }
 /* 카페 안의 것을 정리한다 (나갈 때, 산책을 끝낼 때) */
 function cafeClear() {
-  cafe.inside = false; cafe.synced = false; cafe.seat = 0;
+  cafe.inside = false; cafe.synced = false; cafe.seat = 0; foodClearMine(); cafeMenuOpen(false);
   if (owner.sitting && owner.bench && owner.bench.stool) { owner.sitting = false; owner.bench = null; }   // 파라솔 의자에 앉은 채 나갈 때
   cafeMarkShow(cafe.markIn, true); cafeMarkShow(cafe.markOut, false);
   Array.from(cafe.others.keys()).forEach(otherDrop);

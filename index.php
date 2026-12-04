@@ -189,14 +189,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   <!-- 오른쪽 위: 메뉴 -->
   <div class="hud-btns">
     <button type="button" id="btnEnd" class="hbtn hbtn-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg><span class="lb">산책 끝내기</span><span class="lb2">한 번 더 누르면 끝나요</span></button>
-<?php if (setting('goods_on', '1') === '1'): ?>
-    <div class="hud-pair">
-      <button type="button" id="btnGoods" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/><path d="M10 13.5c.6-.9 1.4-.9 2 0 .6-.9 1.4-.9 2 0 0 1.3-2 2.4-2 2.4s-2-1.1-2-2.4z"/></svg><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></button>
-      <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
-    </div>
-<?php else: ?>
     <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
-<?php endif; ?>
 <?php if ($u && setting('story_on', '1') === '1'): ?>
     <div class="hud-pair">
       <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
@@ -208,8 +201,13 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 <?php if ($js["shop"] !== null): ?>
     <div class="hud-pair">
       <button type="button" id="btnShopGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 4 3.4 6.9l2.1 3.6 2.2-1.3V20h8.6V9.2l2.2 1.3 2.1-3.6L15.8 4a3.9 3.9 0 0 1-7.6 0z"/></svg>상점</button>
+<?php if (setting('goods_on', '1') === '1'): ?>
+      <button type="button" id="btnGoods" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/><path d="M10 13.5c.6-.9 1.4-.9 2 0 .6-.9 1.4-.9 2 0 0 1.3-2 2.4-2 2.4s-2-1.1-2-2.4z"/></svg><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></button>
+<?php endif; ?>
       <button type="button" id="btnMallGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h16l-1.3 11H5.3z"/><path d="M8.6 8.5V6.4a3.4 3.4 0 0 1 6.8 0v2.1"/></svg>쇼핑몰</button>
     </div>
+<?php elseif (setting('goods_on', '1') === '1'): ?>
+    <button type="button" id="btnGoods" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/><path d="M10 13.5c.6-.9 1.4-.9 2 0 .6-.9 1.4-.9 2 0 0 1.3-2 2.4-2 2.4s-2-1.1-2-2.4z"/></svg><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></button>
 <?php endif; ?>
 <?php if ($js['cafe'] !== null || $js['vet'] !== null): ?>
     <div class="hud-pair hud-go">
@@ -251,8 +249,10 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   <div id="cafeBox" class="hidden">
     <div class="cafe-row">
       <button type="button" id="btnCafeOut" class="hbtn">카페 나가기</button>
+      <button type="button" id="btnOrder" class="hbtn hidden" aria-expanded="false" aria-controls="cafeMenu">주문</button>
       <button type="button" id="chatToggle" class="hbtn" aria-expanded="true">대화<b id="chatBadge" class="hidden">0</b></button>
     </div>
+    <div class="cafe-menu hidden" id="cafeMenu"></div>
     <div class="chat-box" id="chatBox">
       <div class="chat-head"><b id="cafeTitle">애견카페</b><span id="cafeCount"></span></div>
       <div class="chat-log" id="chatLog" aria-live="polite"></div>

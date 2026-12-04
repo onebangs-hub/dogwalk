@@ -184,10 +184,15 @@ if ($action === 'presence') {    // 같은 코스를 걷는(또는 같은 애견
         $rival = row('SELECT user_id, seat_at FROM dw_presence WHERE course_id = ? AND cafe = 1 AND seat = ? AND user_id <> ? AND updated_at >= ? ORDER BY seat_at, user_id LIMIT 1', array($cid, $seat, $u['id'], $t - 20));
         if ($rival && ((int)$rival['seat_at'] < $seatAt || ((int)$rival['seat_at'] === $seatAt && (int)$rival['user_id'] < (int)$u['id']))) { $seat = 0; $seatAt = 0; }
     }
-    q('REPLACE INTO dw_presence (user_id, course_id, x, z, h, dx, dz, dh, sit, cafe, pose, dog_name, seat, seat_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($u['id'], $cid,
+    // 탁자에 놓인 주문 (앉아 있을 때만, 정해진 메뉴 코드만 최대 3개)
+    $food = array();
+    if ($seat > 0 && isset($in['food']) && is_string($in['food'])) {
+        foreach (explode(',', $in['food']) as $f) { if (in_array($f, array('coffee', 'latte', 'juice', 'smoothie', 'croissant', 'cake', 'dogcookie'), true) && count($food) < 3) { $food[] = $f; } }
+    }
+    q('REPLACE INTO dw_presence (user_id, course_id, x, z, h, dx, dz, dh, sit, cafe, pose, dog_name, seat, seat_at, food, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($u['id'], $cid,
         num_in($in, 'x', -2000, 2000, false), num_in($in, 'z', -2000, 2000, false), round(max(-10, min(10, isset($in['h']) && is_numeric($in['h']) ? $in['h'] + 0 : 0)), 2),
         num_in($in, 'dx', -2000, 2000, false), num_in($in, 'dz', -2000, 2000, false), round(max(-10, min(10, isset($in['dh']) && is_numeric($in['dh']) ? $in['dh'] + 0 : 0)), 2),
-        empty($in['sit']) ? 0 : 1, $cafe, num_in($in, 'pose', 0, 9), (string)$dn, $seat, $seatAt, $t));
+        empty($in['sit']) ? 0 : 1, $cafe, num_in($in, 'pose', 0, 9), (string)$dn, $seat, $seatAt, implode(',', $food), $t));
     if (mt_rand(1, 60) === 1) { q('DELETE FROM dw_presence WHERE updated_at < ?', array($t - 120)); }
     $others = array();
     $sql = 'SELECT p.*, us.nickname, us.role, us.dog_model_id, us.owner_model_id, us.dog_color, COALESCE(m.height, 0.4) dog_h FROM dw_presence p JOIN dw_users us ON us.id = p.user_id LEFT JOIN dw_models m ON m.id = us.dog_model_id AND m.kind = \'dog\''
@@ -195,7 +200,7 @@ if ($action === 'presence') {    // 같은 코스를 걷는(또는 같은 애견
     foreach (rows($sql, array($cid, $cafe, $u['id'], $t - 20)) as $p) {
         $o = array('id' => (int)$p['user_id'], 'name' => $p['nickname'], 'x' => (float)$p['x'], 'z' => (float)$p['z'], 'h' => (float)$p['h'],
             'dx' => (float)$p['dx'], 'dz' => (float)$p['dz'], 'dh' => (float)$p['dh'], 'sit' => (int)$p['sit'], 'dogH' => (float)$p['dog_h'], 'dog' => (string)$p['dog_name']);
-        if ($cafe) { $o['seat'] = (int)$p['seat']; $o['pose'] = (int)$p['pose']; $o['col'] = (string)$p['dog_color']; $o['dm'] = cafe_model('dog', $p); $o['om'] = cafe_model('owner', $p); }
+        if ($cafe) { $o['seat'] = (int)$p['seat']; $o['food'] = isset($p['food']) ? (string)$p['food'] : ''; $o['pose'] = (int)$p['pose']; $o['col'] = (string)$p['dog_color']; $o['dm'] = cafe_model('dog', $p); $o['om'] = cafe_model('owner', $p); }
         $others[] = $o;
     }
     $out = array('ok' => true, 'cafe' => $cafe, 'others' => $others);
