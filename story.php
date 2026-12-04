@@ -31,6 +31,7 @@ if ($action !== '') {
     if ($action === 'list') { json_out(array('ok' => true) + story_list((int)get('before'), $per, $u)); }
     if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
     csrf_check();
+    if (is_pending($u)) { $u = device_user(true); if (!$u) { json_out(array('ok' => false, 'msg' => '잠시 뒤 다시 시도해 주세요.'), 429); } }   // 처음 쪽지를 붙일 때 이 기기의 계정을 만든다
     session_write_close();                                    // 심사를 기다리는 동안 같은 회원의 다른 화면이 멈추지 않게
     $in = json_decode(file_get_contents('php://input'), true);
     if (!is_array($in)) { json_out(array('ok' => false, 'msg' => '잘못된 요청입니다.'), 400); }

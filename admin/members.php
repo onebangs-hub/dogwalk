@@ -1,6 +1,33 @@
 <?php
 require __DIR__ . '/_layout.php';
 $me = $GLOBALS['admin_user'];
+/* 한 번 들렀다 간 뒤 아무것도 하지 않은 기기 계정 (산책·구매·사진·쪽지·포인트 사용이 하나도 없고, 만든 지 1시간이 지난 것) */
+function empty_device_ids()
+{
+    $not = array("SELECT 1 FROM dw_point_log p WHERE p.user_id = u.id AND p.type <> 'signup'");
+    foreach (array('dw_walks', 'dw_user_models', 'dw_user_items', 'dw_payments', 'dw_photos', 'dw_real_walks', 'dw_stories', 'dw_story_log', 'dw_vet_chat', 'dw_gifts', 'dw_cafe_chat', 'dw_push_subs') as $tb) {
+        try { if (!row("SHOW COLUMNS FROM $tb LIKE 'user_id'")) { continue; } } catch (Exception $e) { continue; }
+        $not[] = "SELECT 1 FROM $tb x WHERE x.user_id = u.id";
+    }
+    $sql = "SELECT u.id FROM dw_users u WHERE u.device = 1 AND u.role <> 'admin' AND (u.dog_name IS NULL OR u.dog_name = '') AND u.created_at < ?";
+    foreach ($not as $s) { $sql .= " AND NOT EXISTS ($s)"; }
+    $ids = array();
+    foreach (rows($sql, array(date('Y-m-d H:i:s', time() - 3600))) as $r) { $ids[] = (int)$r['id']; }
+    return $ids;
+}
+if (is_post() && post('act') === 'clean') {
+    csrf_check();
+    $ids = empty_device_ids();
+    foreach (array_chunk($ids, 200) as $ch) {
+        $in = implode(',', $ch);
+        foreach (array('dw_remember', 'dw_point_log', 'dw_presence', 'dw_online') as $tb) {
+            try { if (row("SHOW COLUMNS FROM $tb LIKE 'user_id'")) { q("DELETE FROM $tb WHERE user_id IN ($in)"); } } catch (Exception $e) {}
+        }
+        q("DELETE FROM dw_users WHERE id IN ($in)");
+    }
+    flash($ids ? '활동이 없는 기기 계정 ' . nf(count($ids)) . '개를 정리했습니다.' : '정리할 기기 계정이 없습니다.');
+    back('members.php');
+}
 if (is_post()) {
     $id = (int)post('id'); $act = post('act');
     $t = row('SELECT * FROM dw_users WHERE id = ?', array($id));
@@ -28,7 +55,12 @@ $total = (int)val("SELECT COUNT(*) FROM dw_users WHERE $where", $arg);
 $list = rows("SELECT u.*, (SELECT COUNT(*) FROM dw_walks w WHERE w.user_id = u.id) walks, (SELECT COALESCE(SUM(distance),0) FROM dw_walks w WHERE w.user_id = u.id) dist FROM dw_users u WHERE $where ORDER BY u.id DESC LIMIT " . (($page - 1) * $per) . ", $per", $arg);
 admin_head('회원관리', 'members.php', '전체 ' . nf(val('SELECT COUNT(*) FROM dw_users')) . '명. 정지된 회원은 로그인할 수 없고, 삭제하면 그 회원의 산책 기록과 포인트 내역도 함께 지워집니다.');
 ?>
-<div class="toolbar"><form method="get"><input type="search" name="q" value="<?php echo h($kw); ?>" placeholder="아이디, 닉네임, 이메일, 휴대폰"><button class="b">검색</button></form></div>
+<?php $emptyN = count(empty_device_ids()); ?>
+<div class="toolbar"><form method="get"><input type="search" name="q" value="<?php echo h($kw); ?>" placeholder="아이디, 닉네임, 이메일, 휴대폰"><button class="b">검색</button></form>
+  <form method="post"><input type="hidden" name="csrf" value="<?php echo h(csrf_token()); ?>">
+    <button class="b" name="act" value="clean"<?php echo $emptyN ? '' : ' disabled'; ?> data-confirm="<?php echo h('한 번 들렀다 간 뒤 산책·구매·사진·쪽지가 하나도 없는 기기 계정 ' . nf($emptyN) . "개를 지울까요?\n지운 기기가 다시 와서 산책하면 새 계정이 만들어집니다."); ?>">빈 기기 계정 정리 (<?php echo nf($emptyN); ?>)</button>
+  </form></div>
+<p class="muted" style="margin:6px 0 12px">기기 계정은 이제 처음 산책하거나 무언가를 저장할 때 만들어집니다. 화면만 보고 간 방문은 계정이 생기지 않습니다.</p>
 <div class="card"><div class="table-wrap"><table>
 <thead><tr><th>번호</th><th>아이디</th><th>닉네임</th><th>강아지</th><th>이메일</th><th>알림톡</th><th>상태</th><th class="num">산책</th><th class="num">거리</th><th class="num">포인트</th><th>가입일</th><th>최근 로그인</th><th>관리</th></tr></thead>
 <tbody>

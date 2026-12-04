@@ -265,13 +265,17 @@ function current_user($reload = false)
 /* 기기별 계정: 로그인 없이, 처음 온 기기에 계정을 하나 만들어 쿠키(dw_dev, 5년)로 기억한다.
    이름(보호자·강아지), 입힌 옷, 포인트, 산책 기록이 모두 이 계정에 쌓인다. 쿠키를 지우면 새 기기로 본다.
    검색 로봇과 서버 안의 작업에는 만들지 않고, 같은 IP 에서 한 시간에 dev_per_hour 개까지만 만든다. */
-function device_user()
+/* 이 기기의 계정. 화면을 보기만 할 때는 만들지 않고 '아직 저장 전인 보호자'(id 0)로 보여 준다.
+   산책·저장·상점처럼 실제로 무언가를 할 때($create = true) 비로소 계정을 만든다 (그냥 들렀다 가는 방문·봇으로 빈 계정이 쌓이지 않게) */
+function device_user($create = false)
 {
     $u = current_user();
     if ($u) { return $u; }
-    if (PHP_SAPI === 'cli' || headers_sent()) { return null; }
+    if (PHP_SAPI === 'cli') { return null; }
     $ua = ua_info();
     if ($ua['bot']) { return null; }
+    if (!$create) { return pending_user(); }
+    if (headers_sent()) { return null; }
     $ip = isset($_SERVER['REMOTE_ADDR']) ? substr((string)$_SERVER['REMOTE_ADDR'], 0, 45) : '';
     $cap = (int)setting('dev_per_hour', 30);
     if ($cap > 0 && (int)val('SELECT COUNT(*) FROM dw_users WHERE reg_ip = ? AND created_at > ?', array($ip, date('Y-m-d H:i:s', time() - 3600))) >= $cap) { return null; }
@@ -284,10 +288,20 @@ function device_user()
     q('INSERT INTO dw_remember (user_id, token_hash, expires_at) VALUES (?, ?, ?)', array($uid, hash('sha256', $tok), date('Y-m-d H:i:s', time() + 5 * 365 * 86400)));
     setcookie('dw_dev', $tok, time() + 5 * 365 * 86400, base_path(), '', is_https(), true);
     $_COOKIE['dw_dev'] = $tok;
-    session_regenerate_id(true);
-    $_SESSION['uid'] = $uid;
+    $_SESSION['uid'] = $uid;                                   // 세션 id 는 그대로 둔다: 같은 순간에 온 다른 요청이 계정을 하나 더 만들지 않게
     return current_user(true);
 }
+function pending_user()                                        // 아직 계정을 만들기 전인 방문자를 화면에 보여 줄 때 쓰는 기본값
+{
+    static $g = null;
+    if ($g === null) {
+        $g = array();
+        foreach (rows('SHOW COLUMNS FROM dw_users') as $c) { $g[$c['Field']] = $c['Default']; }
+        $g['id'] = 0; $g['username'] = ''; $g['nickname'] = '보호자'; $g['points'] = (int)setting('pt_signup'); $g['role'] = 'user'; $g['status'] = 'active'; $g['pending'] = 1;
+    }
+    return $g;
+}
+function is_pending($u) { return is_array($u) && empty($u['id']); }
 function login_user($user, $keep = false)
 {
     session_regenerate_id(true);
@@ -311,7 +325,7 @@ function logout_user()
 }
 function require_login()                                      // 로그인 대신 이 기기의 계정을 쓴다 (없으면 만든다)
 {
-    $u = device_user();
+    $u = device_user(true);
     if ($u) { return $u; }
     if (is_ajax()) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
     flash('잠시 뒤 다시 들어와 주세요.', 'warn');

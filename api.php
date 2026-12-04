@@ -17,6 +17,14 @@ require __DIR__ . '/inc/bootstrap.php';
 $u = current_user();
 $gid = guest_id();
 $action = get('action', 'list');
+// 이 기기의 계정은 실제로 무언가를 할 때 만든다 (화면만 보고 간 방문은 계정을 만들지 않는다)
+if (!$u && is_post() && in_array($action, array('save', 'dog_name', 'prefs', 'presence', 'cafe_say', 'photo', 'shop_buy', 'shop_wear', 'gift_open', 'vet_ask', 'real_save'), true)) {
+    $raw = json_decode(file_get_contents('php://input'), true);
+    if ($action === 'save') { $make = is_array($raw) && isset($raw['duration']) && is_numeric($raw['duration']) && $raw['duration'] >= 30; }   // 30초 이상 걸은 산책만
+    elseif ($action === 'presence') { $make = is_array($raw) && empty($raw['leave']); csrf_check(); }
+    else { $make = true; csrf_check(); }
+    if ($make) { $u = device_user(true); }
+}
 
 function num_in($arr, $key, $min, $max, $isInt = true)
 {

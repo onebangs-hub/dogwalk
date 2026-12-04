@@ -4,7 +4,7 @@
  * 설정은 모두 관리자 화면(/admin)에서 바꾸며 DB(dw_settings, dw_models)에 저장됩니다.
  */
 require __DIR__ . '/inc/page.php';
-$u = device_user();                                         // 로그인 없이 이 기기의 계정 (처음 오면 만든다)
+$u = device_user();                                         // 로그인 없이 이 기기의 계정 (아직 없으면 저장 전 기본값으로 보여 주고, 산책·저장할 때 만든다)
 track_visit('index');
 maybe_cron();
 
