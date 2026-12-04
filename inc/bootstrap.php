@@ -666,4 +666,10 @@ function pay_sig($order) { return substr(hash_hmac('sha256', $order, setting('cr
 
 if (!defined('DW_NO_SESSION')) { session_boot(); }
 settings_all();     // 설정을 미리 읽는다 (설치 전이면 여기서 설치 화면으로 넘어간다)
-if ((int)setting('schema_ver', 1) < DW_SCHEMA) { require_once DW_ROOT . '/inc/migrate.php'; dw_migrate((int)setting('schema_ver', 1)); }
+// DB 구조 올리기: 접속이 많을 때 여러 요청이 한꺼번에 하면 같은 칸을 두 번 만들다 멈추므로, 잠금을 잡은 한 요청만 하고 나머지는 끝나기를 기다린다
+if ((int)setting('schema_ver', 1) < DW_SCHEMA) {
+    $dwLock = (int)val("SELECT GET_LOCK('dw_migrate', 30)");
+    settings_all(true);                                        // 기다리는 동안 다른 요청이 끝냈을 수 있다
+    if ((int)setting('schema_ver', 1) < DW_SCHEMA) { require_once DW_ROOT . '/inc/migrate.php'; dw_migrate((int)setting('schema_ver', 1)); }
+    if ($dwLock) { val("SELECT RELEASE_LOCK('dw_migrate')"); }
+}
