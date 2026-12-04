@@ -278,14 +278,15 @@ if ($action === 'photo') {                                   // 산책 사진 �
 if ($action === 'real_path') {                               // 지난 산책의 걸은 길 (본인 것만)
     $id = (int)get('id');
     $where = $u ? 'user_id = ?' : 'user_id IS NULL AND guest_id = ?';
-    $w = $id ? row("SELECT path FROM dw_real_walks WHERE id = ? AND $where", array($id, $u ? $u['id'] : $gid)) : null;
+    $w = $id ? row("SELECT path, events FROM dw_real_walks WHERE id = ? AND $where", array($id, $u ? $u['id'] : $gid)) : null;
     if (!$w) { json_out(array('ok' => false, 'msg' => '기록을 찾지 못했습니다.'), 404); }
     $pts = array();
     foreach (explode(';', (string)$w['path']) as $s) {
         $xy = explode(',', $s);
         if (count($xy) === 2 && is_numeric($xy[0]) && is_numeric($xy[1])) { $pts[] = array((float)$xy[0], (float)$xy[1]); }
     }
-    json_out(array('ok' => true, 'path' => $pts));
+    $ev = $w['events'] ? json_decode($w['events'], true) : array();
+    json_out(array('ok' => true, 'path' => $pts, 'events' => is_array($ev) ? $ev : array()));
 }
 
 if ($action === 'shop_buy' || $action === 'shop_wear') {      // 애견상점: 사기 / 입히기
@@ -460,27 +461,47 @@ if ($action === 'real_save') {                               // 휴대폰으로 
     if (!is_array($in)) { json_out(array('ok' => false, 'msg' => '잘못된 요청입니다.'), 400); }
     $dist = num_in($in, 'distance', 0, 100000, false);
     $dur = num_in($in, 'duration', 0, 86400);
+    $moving = min($dur, num_in($in, 'moving', 0, 86400));
     if ($dur < 30 || $dist < 20) { json_out(array('ok' => false, 'msg' => '30초 이상, 20m 이상 걸어야 기록으로 남습니다.'), 400); }
     if ($dist / max(1, $dur) > 5.0) { json_out(array('ok' => false, 'msg' => '기록이 올바르지 않습니다.'), 400); }
     $name = mb_substr(trim((string)(isset($in['dog']) ? $in['dog'] : '')), 0, 12);
-    $path = null;                                            // 걸은 길: "위도,경도;위도,경도" (소수점 5자리, 최대 1500점)
+    $kg = isset($in['weight']) && is_numeric($in['weight']) ? round(max(0, min(90, $in['weight'] + 0)), 1) : 0;
+    // 걸은 길: "위도,경도;위도,경도" (소수점 6자리 = 약 10cm, 최대 3000점). 휴대폰이 잰 거리가 길보다 지나치게 길면 길의 거리로 줄인다
+    $path = null; $pathM = 0; $prev = null;
     if (isset($in['path']) && is_array($in['path'])) {
         $pts = array();
         foreach ($in['path'] as $pt) {
             if (!is_array($pt) || count($pt) < 2 || !is_numeric($pt[0]) || !is_numeric($pt[1])) { continue; }
             $la = (float)$pt[0]; $lo = (float)$pt[1];
             if ($la < -90 || $la > 90 || $lo < -180 || $lo > 180) { continue; }
-            $pts[] = number_format($la, 5, '.', '') . ',' . number_format($lo, 5, '.', '');
-            if (count($pts) >= 1500) { break; }
+            if ($prev) { $pathM += geo_m($prev[0], $prev[1], $la, $lo); }
+            $prev = array($la, $lo);
+            $pts[] = number_format($la, 6, '.', '') . ',' . number_format($lo, 6, '.', '');
+            if (count($pts) >= 3000) { break; }
         }
-        if (count($pts) >= 2) { $path = implode(';', $pts); }
+        if (count($pts) >= 2) { $path = implode(';', $pts); if ($dist > $pathM * 1.2 + 40) { $dist = round($pathM, 1); } }
     }
-    q('INSERT INTO dw_real_walks (user_id, guest_id, dog_name, distance, duration, path, points, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)',
-        array($u ? $u['id'] : null, $u ? '' : $gid, $name, $dist, $dur, $path, now()));
-    $where = $u ? 'user_id = ?' : 'user_id IS NULL AND guest_id = ?';
-    $arg = array($u ? $u['id'] : $gid);
-    $sum = row("SELECT COUNT(*) c, COALESCE(SUM(distance),0) d, COALESCE(SUM(duration),0) t FROM dw_real_walks WHERE $where", $arg);
-    json_out(array('ok' => true, 'count' => (int)$sum['c'], 'total_distance' => round((float)$sum['d'], 1), 'total_time' => (int)$sum['t']));
+    // 산책 중 표시: 소변·대변·물·쉼 (최대 200개, 위치는 소수점 6자리)
+    $events = array(); $kinds = array('pee', 'poop', 'water', 'rest');
+    if (isset($in['events']) && is_array($in['events'])) {
+        foreach ($in['events'] as $e) {
+            if (!is_array($e) || !isset($e['k']) || !in_array($e['k'], $kinds, true)) { continue; }
+            $la = isset($e['la']) && is_numeric($e['la']) ? round(max(-90, min(90, $e['la'] + 0)), 6) : null;
+            $lo = isset($e['lo']) && is_numeric($e['lo']) ? round(max(-180, min(180, $e['lo'] + 0)), 6) : null;
+            $events[] = array('k' => $e['k'], 's' => num_in($e, 's', 0, 86400), 'la' => $la, 'lo' => $lo);
+            if (count($events) >= 200) { break; }
+        }
+    }
+    $kcal = real_kcal($kg, $dist, $moving ? $moving : $dur);
+    q('INSERT INTO dw_real_walks (user_id, guest_id, dog_name, distance, duration, moving, kcal, weight, path, events, points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
+        array($u['id'], '', $name, $dist, $dur, $moving, $kcal, $kg, $path, $events ? json_encode($events) : null, now()));
+    $id = (int)db()->lastInsertId();
+    $set = array(); $arg = array();
+    if ($kg > 0) { $set[] = 'dog_weight = ?'; $arg[] = $kg; }
+    if ($name !== '' && $name !== (string)$u['dog_name']) { $set[] = 'dog_name = ?'; $arg[] = $name; }
+    if ($set) { $arg[] = $u['id']; q('UPDATE dw_users SET ' . implode(', ', $set) . ' WHERE id = ?', $arg); }
+    $sum = row('SELECT COUNT(*) c, COALESCE(SUM(distance),0) d, COALESCE(SUM(duration),0) t FROM dw_real_walks WHERE user_id = ?', array($u['id']));
+    json_out(array('ok' => true, 'id' => $id, 'distance' => (float)$dist, 'kcal' => $kcal, 'count' => (int)$sum['c'], 'total_distance' => round((float)$sum['d'], 1), 'total_time' => (int)$sum['t']));
 }
 
 json_out(array('ok' => false, 'msg' => '알 수 없는 요청입니다.'), 400);

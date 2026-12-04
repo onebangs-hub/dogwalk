@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 54);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 55);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -375,6 +375,20 @@ function require_admin()
 }
 
 /* ---------- 포인트 ---------- */
+/** 두 위치 사이 거리(m, 하버사인) */
+function geo_m($la1, $lo1, $la2, $lo2)
+{
+    $p = M_PI / 180; $a = sin(($la2 - $la1) * $p / 2); $b = sin(($lo2 - $lo1) * $p / 2);
+    $h = $a * $a + cos($la1 * $p) * cos($la2 * $p) * $b * $b;
+    return 2 * 6371000 * asin(min(1, sqrt($h)));
+}
+/** 실제 산책에서 강아지가 쓴 열량 추정(kcal). 걷기는 몸무게 1kg 이 1km 를 갈 때 약 0.8kcal, 빠르게(시속 7km 넘게) 걸으면 1.1kcal 로 잡는다. 몸무게를 모르면 0 */
+function real_kcal($kg, $metres, $sec)
+{
+    if ($kg <= 0 || $metres <= 0) { return 0; }
+    $kmh = $sec > 0 ? $metres / $sec * 3.6 : 0;
+    return (int)round($kg * ($metres / 1000) * ($kmh > 7 ? 1.1 : 0.8));
+}
 /** 애견카페 메뉴: 코드 => 이름과 기본 값(포인트). 값은 관리자 > 애견카페에서 바꾼다 (cafe_price_코드, 0 이면 무료) */
 function cafe_menu()
 {

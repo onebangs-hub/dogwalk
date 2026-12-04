@@ -2,6 +2,7 @@
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
  *  51: 지금 접속한 사람 수 (dw_online: 기기마다 마지막으로 화면을 연 시각)
+ *  55: 실제 산책을 더 자세히 - 움직인 시간, 강아지 칼로리, 산책 중 표시(소변·대변·물·쉼), 강아지 몸무게(dw_users.dog_weight)
  *  54: 애견카페 주문 - 탁자에 놓인 음료·빵(dw_presence.food, 쉼표로 이은 메뉴 코드 최대 3개)
  *  53: 맞춤 굿즈 - 강아지 사진으로 옷·가방 만들기 요청 (dw_goods_products 상품, dw_goods_styles 디자인 스타일, dw_goods_orders 요청,
  *      dw_goods_msgs 대화, dw_goods_files 올린 사진·시안). 사진은 data/goods/ 에 두고 goods_file.php 로만 보여 준다
@@ -753,6 +754,13 @@ function dw_migrate($from)
     }
     if ($from < 54) {                                  // 애견카페 주문
         if (!dw_has_column('dw_presence', 'food')) { db()->exec("ALTER TABLE dw_presence ADD COLUMN food VARCHAR(40) NOT NULL DEFAULT ''"); }
+    }
+    if ($from < 55) {                                  // 실제 산책 자세히
+        if (!dw_has_column('dw_real_walks', 'moving')) { db()->exec("ALTER TABLE dw_real_walks ADD COLUMN moving INT UNSIGNED NOT NULL DEFAULT 0 AFTER duration"); }
+        if (!dw_has_column('dw_real_walks', 'kcal')) { db()->exec("ALTER TABLE dw_real_walks ADD COLUMN kcal SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER moving"); }
+        if (!dw_has_column('dw_real_walks', 'weight')) { db()->exec("ALTER TABLE dw_real_walks ADD COLUMN weight DECIMAL(4,1) NOT NULL DEFAULT 0 AFTER kcal"); }
+        if (!dw_has_column('dw_real_walks', 'events')) { db()->exec("ALTER TABLE dw_real_walks ADD COLUMN events TEXT NULL AFTER path"); }
+        if (!dw_has_column('dw_users', 'dog_weight')) { db()->exec("ALTER TABLE dw_users ADD COLUMN dog_weight DECIMAL(4,1) NULL"); }
     }
     set_setting('schema_ver', DW_SCHEMA);
 }
