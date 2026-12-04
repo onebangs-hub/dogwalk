@@ -470,6 +470,14 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       </div>
       <button type="button" id="btnStart" class="btn-go">산책 시작</button>
     </div>
+    <?php if ($u): ?>
+    <!-- 강아지와 함께하기: 정사각형 아이콘으로 기능을 바로 연다 (머리글 메뉴와 같은 목록) -->
+    <nav class="home-feats" aria-label="강아지와 함께하기">
+      <?php foreach (feature_menu_items() as $it): $op = preg_match('/[?&]open=(\w+)/', $it[0], $mm) ? $mm[1] : ''; ?>
+      <a href="<?php echo h(url($it[0])); ?>"<?php echo $op !== '' ? ' data-open="' . $op . '"' : ''; ?>><i><?php echo $it[3]; ?></i><span><?php echo h(preg_replace('/^멍멍\s*/u', '', $it[1])); ?></span></a>
+      <?php endforeach; ?>
+    </nav>
+    <?php endif; ?>
     <a class="cue" href="#more">조작 방법과 기능<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></a>
   </section>
 
