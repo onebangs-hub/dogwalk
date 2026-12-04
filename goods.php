@@ -115,6 +115,7 @@ $o = my_order($u, $id);
 if ($id && !$o) { flash('요청을 찾지 못했어요. 다른 기기에서 보냈다면 아래에서 주문 번호로 찾아 주세요.', 'warn'); redirect('goods.php#find'); }
 if ($o && (int)$o['unread_user'] > 0) { q('UPDATE dw_goods_orders SET unread_user = 0 WHERE id = ?', array($o['id'])); }
 page_head($o ? $o['order_no'] . ' · ' . $name : $name, 'goods');
+?><script>if (window.self !== window.top) document.documentElement.classList.add('in-frame');</script><?php
 $S = goods_statuses();
 ?>
 <div class="goods">

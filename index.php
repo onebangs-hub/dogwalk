@@ -189,7 +189,14 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   <!-- 오른쪽 위: 메뉴 -->
   <div class="hud-btns">
     <button type="button" id="btnEnd" class="hbtn hbtn-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg><span class="lb">산책 끝내기</span><span class="lb2">한 번 더 누르면 끝나요</span></button>
+<?php if (setting('goods_on', '1') === '1'): ?>
+    <div class="hud-pair">
+      <button type="button" id="btnGoods" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/><path d="M10 13.5c.6-.9 1.4-.9 2 0 .6-.9 1.4-.9 2 0 0 1.3-2 2.4-2 2.4s-2-1.1-2-2.4z"/></svg><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></button>
+      <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
+    </div>
+<?php else: ?>
     <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
+<?php endif; ?>
 <?php if ($u && setting('story_on', '1') === '1'): ?>
     <div class="hud-pair">
       <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
@@ -727,6 +734,25 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   function close() { L.classList.add('hidden'); b.blur(); }
   b.addEventListener('click', function () { if (!f.getAttribute('src')) f.src = 'story.php?embed=1'; L.classList.remove('hidden'); });
   document.getElementById('storyClose').addEventListener('click', close);
+  L.addEventListener('click', function (e) { if (e.target === L) close(); });
+})();
+</script>
+<?php endif; ?>
+<?php if (setting('goods_on', '1') === '1'): ?>
+<!-- 맞춤 굿즈: 산책을 끊지 않고 요청 화면(goods.php)을 화면 위에 겹쳐 연다 -->
+<div id="goodsLayer" class="story-layer hidden">
+  <div class="story-box">
+    <div class="story-bar"><b><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></b><span><a href="goods.php" target="_blank" rel="noopener" class="btn" style="text-decoration:none;color:inherit">새 창</a> <button type="button" id="goodsClose" class="btn">닫기</button></span></div>
+    <iframe id="goodsFrame" title="<?php echo h(setting('goods_name', '맞춤 굿즈')); ?>"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('btnGoods'), L = document.getElementById('goodsLayer'), f = document.getElementById('goodsFrame');
+  if (!b || !L) return;
+  function close() { L.classList.add('hidden'); b.blur(); }
+  b.addEventListener('click', function () { if (!f.getAttribute('src')) f.src = 'goods.php'; L.classList.remove('hidden'); });
+  document.getElementById('goodsClose').addEventListener('click', close);
   L.addEventListener('click', function (e) { if (e.target === L) close(); });
 })();
 </script>

@@ -153,3 +153,5 @@ body > .skiptranslate { display: none !important; } body { top: 0 !important; }
 @media (max-width: 760px) { .row2, .row3 { grid-template-columns: 1fr; } .g-row { grid-template-columns: 1fr auto; } .g-row .g-what { grid-column: 1 / -1; order: 3; } .g-row small { display: none; }
   .g-choices, .g-choices.styles { grid-template-columns: 1fr 1fr; } .g-choice { padding: 12px; } .g-info { grid-template-columns: 1fr 1fr; }
   .g-bar li { font-size: 11px; } .g-pics img { width: 110px; height: 110px; } .g-msg.admin .g-pics img { width: 100%; } .g-hero h1 { font-size: 26px; } }
+/* 산책 화면 위에 겹쳐 열었을 때 (맞춤 굿즈): 위 메뉴·아래 꼬리말은 숨긴다 */
+.in-frame .nav-pill, .in-frame .site-foot { display: none !important; } .in-frame .wrap { margin-top: 16px; }
