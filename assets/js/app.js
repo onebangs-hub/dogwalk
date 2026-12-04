@@ -94,33 +94,40 @@
   }
 
   /* ---- 푸시 알림 ---- */
-  var pushBtn = $('btnPush');
+  /* 메뉴의 [알림 켜기](.js-push)와 내 정보의 버튼(#btnPush)이 같은 상태를 함께 보여 준다.
+     처음 온 기기도 누르면 켤 수 있다(서버가 그때 기기 계정을 만든다). 아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있다 */
+  var pushBtns = Array.prototype.slice.call(document.querySelectorAll('#btnPush, .js-push'));
   function keyBytes(b64) {
     var pad = '='.repeat((4 - b64.length % 4) % 4), raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(raw.length);
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
   function pushApi(action, sub) {
-    return fetch(A.base + 'push_api.php?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': A.csrf }, body: JSON.stringify({ endpoint: sub.endpoint }) }).then(function (r) { return r.json(); });
+    return fetch(A.base + 'push_api.php?action=' + action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF': A.csrf }, body: JSON.stringify({ endpoint: sub.endpoint }) }).then(function (r) { return r.json(); });
   }
-  if (pushBtn && A.push && A.login && swReady && 'PushManager' in window && 'Notification' in window) {
+  if (pushBtns.length && A.push && swReady && 'PushManager' in window && 'Notification' in window) {
     swReady.then(function (reg) {
       if (!reg) return;
-      pushBtn.classList.remove('hidden');
-      var paint = function (on) { pushBtn.textContent = on ? '알림 끄기' : '알림 켜기'; pushBtn.dataset.on = on ? '1' : ''; };
+      var on = false, busy = false;
+      var say = function (t) { pushBtns.forEach(function (b) { b.textContent = t; }); };
+      var paint = function (v) { on = v; say(v ? '알림 끄기' : '알림 켜기'); pushBtns.forEach(function (b) { b.dataset.on = v ? '1' : ''; b.setAttribute('aria-pressed', v ? 'true' : 'false'); }); };
+      pushBtns.forEach(function (b) { b.classList.remove('hidden'); });
       reg.pushManager.getSubscription().then(function (sub) { paint(!!sub); if (sub) pushApi('subscribe', sub); });
-      pushBtn.addEventListener('click', function () {
-        if (pushBtn.dataset.on) {
-          reg.pushManager.getSubscription().then(function (sub) { if (!sub) return paint(false); pushApi('unsubscribe', sub); sub.unsubscribe().then(function () { paint(false); }); });
+      var toggle = function () {
+        if (busy) return; busy = true;
+        if (on) {
+          reg.pushManager.getSubscription().then(function (sub) { if (!sub) { paint(false); busy = false; return; } pushApi('unsubscribe', sub); return sub.unsubscribe().then(function () { paint(false); busy = false; }); });
           return;
         }
         Notification.requestPermission().then(function (p) {
-          if (p !== 'granted') { pushBtn.textContent = '브라우저에서 알림이 막혀 있어요'; return; }
+          if (p !== 'granted') { say('알림이 막혀 있어요'); busy = false; setTimeout(function () { paint(false); }, 3000); alert('브라우저에서 이 사이트의 알림이 막혀 있어요. 주소창 왼쪽의 자물쇠(사이트 설정)에서 알림을 "허용"으로 바꾼 뒤 다시 눌러 주세요.'); return; }
           reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(A.push) })
-            .then(function (sub) { return pushApi('subscribe', sub); }).then(function () { paint(true); })
-            .catch(function () { pushBtn.textContent = '알림을 켜지 못했어요'; });
+            .then(function (sub) { return pushApi('subscribe', sub); })
+            .then(function (r) { if (!r || !r.ok) throw 0; paint(true); busy = false; })
+            .catch(function () { say('알림을 켜지 못했어요'); busy = false; setTimeout(function () { paint(false); }, 3000); });
         });
-      });
+      };
+      pushBtns.forEach(function (b) { b.addEventListener('click', toggle); });
     });
   }
 

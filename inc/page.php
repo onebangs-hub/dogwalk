@@ -28,6 +28,7 @@ echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] 
   <nav class="nav-links">
     <span id="langSlot"></span>
     <button type="button" id="btnInstallNav" class="linkbtn hidden">앱 설치</button>
+    <button type="button" id="btnPushNav" class="linkbtn hidden js-push">알림 켜기</button>
     <a href="<?php echo h(url('index.php')); ?>">산책하기</a>
     <?php if ($u): ?>
       <a href="<?php echo h(url('walk.php')); ?>">실제 산책</a>

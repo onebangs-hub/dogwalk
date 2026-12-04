@@ -372,6 +372,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">관리자 나가기</button></form><?php endif; ?>
       <?php endif; ?>
       <button type="button" id="btnInstallNav" class="navlink hidden">앱 설치</button>
+      <button type="button" id="btnPushNav" class="navlink hidden js-push">알림 켜기</button>
       <span class="nav-online hidden" id="navOnline"></span>
       <button type="button" id="btnStartNav" class="btn btn-primary sm">산책 시작</button>
     </nav>
@@ -578,7 +579,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
         <?php if (setting('push_enabled') === '1' && setting('vapid_public') !== '' && in_array('remind', explode(',', setting('push_events')), true)): ?>
         <article class="feat">
           <h3>산책 알림</h3>
-          <p>알림을 켜 두면 오늘 아직 걷지 않은 날 저녁에 "산책을 기다려요" 하고 알려 드립니다.</p>
+          <p>메뉴의 [알림 켜기]를 눌러 두면 오늘 아직 걷지 않은 날 저녁에 "산책을 기다려요" 하고 알려 드립니다.</p>
         </article>
         <?php endif; ?>
       </div>
