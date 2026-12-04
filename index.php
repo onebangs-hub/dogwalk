@@ -359,6 +359,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <a href="walk.php" class="navlink opt">실제 산책</a>
       <a href="photos.php" class="navlink opt">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="story.php" class="navlink opt"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
+      <?php if (setting('goods_on', '1') === '1'): ?><a href="goods.php" class="navlink opt"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>
       <a href="mypage.php" class="navlink me"><?php echo h($u['nickname']); ?> · <?php echo nf($u['points']); ?>P</a>
       <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a>
       <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">관리자 나가기</button></form><?php endif; ?>
@@ -545,6 +546,12 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
         <article class="feat">
           <h3><?php echo h(setting('story_name', '산책이야기')); ?></h3>
           <p>오늘 산책에서 있었던 일을 칠판에 쪽지로 붙이고, 다른 보호자들의 이야기도 읽어 봅니다. 산책 사진을 함께 붙일 수도 있습니다.</p>
+        </article>
+        <?php endif; ?>
+        <?php if (setting('goods_on', '1') === '1'): ?>
+        <article class="feat">
+          <h3><a href="goods.php" style="color:inherit"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a></h3>
+          <p>우리 강아지 사진을 올리면 디자이너와 시안을 주고받으며 티셔츠·맨투맨·에코백으로 만들어 집까지 보내 드립니다.</p>
         </article>
         <?php endif; ?>
         <article class="feat">

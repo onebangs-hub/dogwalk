@@ -2,6 +2,8 @@
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
  *  51: 지금 접속한 사람 수 (dw_online: 기기마다 마지막으로 화면을 연 시각)
+ *  53: 맞춤 굿즈 - 강아지 사진으로 옷·가방 만들기 요청 (dw_goods_products 상품, dw_goods_styles 디자인 스타일, dw_goods_orders 요청,
+ *      dw_goods_msgs 대화, dw_goods_files 올린 사진·시안). 사진은 data/goods/ 에 두고 goods_file.php 로만 보여 준다
  *  52: 산책이야기 예시 쪽지 (dw_stories.sample = 1, 작성자는 '도그워크 예시'로 보인다. 관리자 > 산책이야기에서 한 번에 내릴 수 있다)
  *  50: 로그인 없이 기기마다 계정 - dw_users.device(기기 계정 표시), reg_ip(같은 IP 에서 너무 많이 만들지 않게)
  *  49: 산책길 선물 상자를 연 기록 (dw_gifts)
@@ -663,6 +665,88 @@ function dw_migrate($from)
                 $at = date('Y-m-d', time() - $s[3] * 86400) . ' ' . sprintf('%02d:%02d:00', $s[4], ($i * 17 + 5) % 60);
                 q('INSERT INTO dw_stories (user_id, nickname, dog_name, body, photo_path, color, status, sample, created_at) VALUES (?, ?, ?, ?, NULL, ?, 1, 1, ?)',
                     array($admin, '도그워크 예시', $s[0], $s[1], $s[2], $at));
+            }
+        }
+    }
+    if ($from < 53) {                                  // 맞춤 굿즈
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_goods_products (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(40) NOT NULL,
+            description VARCHAR(300) NOT NULL DEFAULT '',
+            price INT NOT NULL DEFAULT 0,
+            sizes VARCHAR(120) NOT NULL DEFAULT '',
+            colors VARCHAR(160) NOT NULL DEFAULT '',
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            sort INT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_goods_styles (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(40) NOT NULL,
+            description VARCHAR(200) NOT NULL DEFAULT '',
+            sample_path VARCHAR(160) NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            sort INT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_goods_orders (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            order_no VARCHAR(20) NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            product_id INT UNSIGNED NULL,
+            product_name VARCHAR(40) NOT NULL DEFAULT '',
+            style_name VARCHAR(40) NOT NULL DEFAULT '',
+            size VARCHAR(20) NOT NULL DEFAULT '',
+            color VARCHAR(20) NOT NULL DEFAULT '',
+            qty SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+            dog_name VARCHAR(20) NOT NULL DEFAULT '',
+            text_on VARCHAR(40) NOT NULL DEFAULT '',
+            status VARCHAR(10) NOT NULL DEFAULT 'new',
+            price INT NOT NULL DEFAULT 0,
+            ship_fee INT NOT NULL DEFAULT 0,
+            payer VARCHAR(30) NOT NULL DEFAULT '',
+            contact_name VARCHAR(30) NOT NULL DEFAULT '',
+            contact_phone VARCHAR(20) NOT NULL DEFAULT '',
+            zipcode VARCHAR(10) NOT NULL DEFAULT '',
+            addr1 VARCHAR(200) NOT NULL DEFAULT '',
+            addr2 VARCHAR(120) NOT NULL DEFAULT '',
+            ship_memo VARCHAR(120) NOT NULL DEFAULT '',
+            courier VARCHAR(20) NOT NULL DEFAULT '',
+            tracking VARCHAR(40) NOT NULL DEFAULT '',
+            admin_memo VARCHAR(500) NOT NULL DEFAULT '',
+            unread_user SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            unread_admin SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
+            UNIQUE KEY uq_no (order_no), KEY ix_user (user_id, id), KEY ix_status (status, updated_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_goods_msgs (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            order_id INT UNSIGNED NOT NULL,
+            sender VARCHAR(6) NOT NULL,
+            body VARCHAR(1000) NOT NULL DEFAULT '',
+            created_at DATETIME NOT NULL,
+            KEY ix_order (order_id, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_goods_files (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            order_id INT UNSIGNED NOT NULL,
+            msg_id INT UNSIGNED NULL,
+            kind VARCHAR(6) NOT NULL DEFAULT 'photo',
+            path VARCHAR(160) NOT NULL,
+            created_at DATETIME NOT NULL,
+            KEY ix_order (order_id, id), KEY ix_msg (msg_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        if (!(int)val('SELECT COUNT(*) FROM dw_goods_products')) {
+            $cl = '화이트,블랙,크림,네이비'; $sz = 'S,M,L,XL,2XL';
+            foreach (array(array('반팔 티셔츠', '면 100% 반팔. 가슴 또는 등판에 크게 찍어 드려요.', 29000, $sz, $cl), array('맨투맨', '기모 맨투맨. 쌀쌀한 날 산책할 때 딱이에요.', 39000, $sz, $cl),
+                array('후드티', '도톰한 후드티. 앞판 가운데에 찍어 드려요.', 45000, $sz, $cl), array('에코백', '캔버스 에코백. 산책 간식·배변봉투 넣기 좋아요.', 19000, '', '내추럴,블랙')) as $i => $p) {
+                q('INSERT INTO dw_goods_products (name, description, price, sizes, colors, sort) VALUES (?, ?, ?, ?, ?, ?)', array($p[0], $p[1], $p[2], $p[3], $p[4], $i + 1));
+            }
+        }
+        if (!(int)val('SELECT COUNT(*) FROM dw_goods_styles')) {
+            foreach (array(array('얼굴 누끼 + 이름', '얼굴만 깔끔하게 오려 이름 글씨와 함께'), array('수채화', '번지는 물감 느낌의 부드러운 그림'), array('팝아트', '쨍한 색 배경의 앤디워홀 느낌'),
+                array('라인 드로잉', '한 줄 선으로 그린 세련된 그림'), array('카툰 캐릭터', '귀여운 만화 캐릭터처럼'), array('빈티지 스탬프', '도장·우표처럼 오래된 인쇄 느낌'),
+                array('크레용 낙서', '아이가 그린 듯한 크레용 그림'), array('미니멀 아이콘', '작은 아이콘처럼 단순하게'), array('사진 그대로', '사진을 다듬어 그대로'), array('디자이너에게 맡기기', '사진을 보고 가장 잘 어울리게')) as $i => $s) {
+                q('INSERT INTO dw_goods_styles (name, description, sort) VALUES (?, ?, ?)', array($s[0], $s[1], $i + 1));
             }
         }
     }

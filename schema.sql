@@ -237,3 +237,75 @@ CREATE TABLE IF NOT EXISTS dw_story_log (
   created_at DATETIME NOT NULL,
   KEY ix_user (user_id, created_at), KEY ix_time (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 맞춤 굿즈: 상품, 디자인 스타일, 요청(주문), 대화, 올린 사진·시안
+CREATE TABLE IF NOT EXISTS dw_goods_products (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(40) NOT NULL,
+    description VARCHAR(300) NOT NULL DEFAULT '',
+    price INT NOT NULL DEFAULT 0,
+    sizes VARCHAR(120) NOT NULL DEFAULT '',
+    colors VARCHAR(160) NOT NULL DEFAULT '',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dw_goods_styles (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(40) NOT NULL,
+    description VARCHAR(200) NOT NULL DEFAULT '',
+    sample_path VARCHAR(160) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    sort INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dw_goods_orders (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_no VARCHAR(20) NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    product_id INT UNSIGNED NULL,
+    product_name VARCHAR(40) NOT NULL DEFAULT '',
+    style_name VARCHAR(40) NOT NULL DEFAULT '',
+    size VARCHAR(20) NOT NULL DEFAULT '',
+    color VARCHAR(20) NOT NULL DEFAULT '',
+    qty SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    dog_name VARCHAR(20) NOT NULL DEFAULT '',
+    text_on VARCHAR(40) NOT NULL DEFAULT '',
+    status VARCHAR(10) NOT NULL DEFAULT 'new',
+    price INT NOT NULL DEFAULT 0,
+    ship_fee INT NOT NULL DEFAULT 0,
+    payer VARCHAR(30) NOT NULL DEFAULT '',
+    contact_name VARCHAR(30) NOT NULL DEFAULT '',
+    contact_phone VARCHAR(20) NOT NULL DEFAULT '',
+    zipcode VARCHAR(10) NOT NULL DEFAULT '',
+    addr1 VARCHAR(200) NOT NULL DEFAULT '',
+    addr2 VARCHAR(120) NOT NULL DEFAULT '',
+    ship_memo VARCHAR(120) NOT NULL DEFAULT '',
+    courier VARCHAR(20) NOT NULL DEFAULT '',
+    tracking VARCHAR(40) NOT NULL DEFAULT '',
+    admin_memo VARCHAR(500) NOT NULL DEFAULT '',
+    unread_user SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    unread_admin SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    UNIQUE KEY uq_no (order_no), KEY ix_user (user_id, id), KEY ix_status (status, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dw_goods_msgs (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_id INT UNSIGNED NOT NULL,
+    sender VARCHAR(6) NOT NULL,
+    body VARCHAR(1000) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL,
+    KEY ix_order (order_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS dw_goods_files (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    order_id INT UNSIGNED NOT NULL,
+    msg_id INT UNSIGNED NULL,
+    kind VARCHAR(6) NOT NULL DEFAULT 'photo',
+    path VARCHAR(160) NOT NULL,
+    created_at DATETIME NOT NULL,
+    KEY ix_order (order_id, id), KEY ix_msg (msg_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

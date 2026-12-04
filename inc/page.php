@@ -14,7 +14,10 @@ function page_head($title, $page = '')
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo h($title); ?> · <?php echo h(setting('site_title')); ?></title>
-<?php echo seo_head($title . ' · ' . setting('site_title'), $page === 'story' ? '강아지와 산책하며 있었던 일을 쪽지로 붙이는 ' . setting('site_title') . '의 산책이야기 칠판. 다른 보호자들의 산책 이야기를 읽어 보세요.' : '', $page === 'story' ? 'story.php' : '', $page === 'story'); ?>
+<?php $seoPub = array('story' => array('story.php', '강아지와 산책하며 있었던 일을 쪽지로 붙이는 ' . setting('site_title') . '의 산책이야기 칠판. 다른 보호자들의 산책 이야기를 읽어 보세요.'),
+    'goods' => array('goods.php', '우리 강아지 사진으로 만드는 맞춤 티셔츠·맨투맨·후드티·에코백. 디자이너와 시안을 주고받으며 원하는 스타일로 만들어 집까지 보내 드려요.'));
+$pub = isset($seoPub[$page]) && !get('id');
+echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] : '', $pub ? $seoPub[$page][0] : '', $pub); ?>
 <link rel="icon" href="<?php echo h(asset('assets/img/icon-192.png')); ?>">
 <link rel="stylesheet" href="<?php echo h(asset('assets/css/site.css')); ?>">
 <?php if (setting('pwa_enabled') === '1'): ?><link rel="manifest" href="<?php echo h(url('manifest.php')); ?>"><meta name="theme-color" content="<?php echo h(setting('pwa_theme')); ?>"><?php endif; ?>
@@ -30,6 +33,7 @@ function page_head($title, $page = '')
       <a href="<?php echo h(url('walk.php')); ?>">실제 산책</a>
       <a href="<?php echo h(url('photos.php')); ?>">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="<?php echo h(url('story.php')); ?>"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
+      <?php if (setting('goods_on', '1') === '1'): ?><a href="<?php echo h(url('goods.php')); ?>"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>
       <a href="<?php echo h(url('mypage.php')); ?>"><?php echo h($u['nickname']); ?> · <b><?php echo nf($u['points']); ?>P</b></a>
       <?php if ($u['role'] === 'admin'): ?><a href="<?php echo h(url('admin/')); ?>">관리자</a>
       <form method="post" action="<?php echo h(url('logout.php')); ?>" class="inline"><?php echo csrf_field(); ?><button type="submit" class="linkbtn">관리자 나가기</button></form><?php endif; ?>
