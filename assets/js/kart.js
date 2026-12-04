@@ -792,7 +792,7 @@ function audioInit() {
     const src = AC.createBufferSource(), bg = AC.createGain(); src.buffer = buf; src.loop = true;
     src.loopStart = s0; src.loopEnd = L > 1 && s0 + L <= buf.duration + 0.05 ? Math.min(buf.duration, s0 + L) : buf.duration;
     bg.gain.value = 0; src.connect(bg); bg.connect(out); src.start(0, s0);
-    bg.gain.setTargetAtTime(0.5, AC.currentTime, 0.4);                                      // 천천히 커진다
+    bg.gain.setTargetAtTime(0.8, AC.currentTime, 0.4);                                      // 천천히 커진다
     eng.bgm = { src, bg };
   }).catch(() => { });
 }
