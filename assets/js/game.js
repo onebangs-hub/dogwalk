@@ -7474,5 +7474,27 @@ function frame() {
 }
 frame();
 
+/* 머리글 [강아지와 함께하기] 의 [애견상점] [쇼핑몰] [애견카페] [동물병원]: 산책을 시작하고 바로 연다 (index.php?open=...) */
+function openFeature(k) {
+  const go = () => {
+    if (!game.running || cafe.inside || shop.open || vet.open) return;
+    if (k === 'shop') shopOpen(0, 'point'); else if (k === 'mall') shopOpen(0, 'mall'); else if (k === 'cafe') cafeEnter(); else if (k === 'vet') vetEnter();
+  };
+  if (game.running) { go(); return; }
+  const b = $('btnStart');
+  if (!b || b.disabled) { setTimeout(() => openFeature(k), 400); return; }
+  b.click(); setTimeout(go, 900);
+}
+(() => {
+  const k = new URLSearchParams(location.search).get('open');
+  if (k && /^(shop|mall|cafe|vet)$/.test(k)) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* 주소를 못 바꿔도 연다 */ } openFeature(k); }
+  document.addEventListener('click', (e) => {                    // 이 화면에서 누르면 새로 고치지 않고 바로 연다
+    const a = e.target.closest('a[data-open]'); if (!a) return;
+    e.preventDefault();
+    const m = document.getElementById('fmenu'); if (m) m.classList.remove('open');
+    openFeature(a.getAttribute('data-open'));
+  });
+})();
+
 // 자동 점검/디버깅용
 window.__dogwalk = { soundQuiet, npcs, vet, vetOpen, vetClose, vetSay, vetAsk, scene, camera, game, owner, dog, keys, cam, camTarget, ball, throwBall, doAction, endWalk, setAuto, sound, bark, doTrick, dbg: DBG, ghosts, benches, treats, billboards, wearSet, wearClear, wearDebug, WORN, shop, shopOpen, shopClose, swapModel, CFG, world: WORLD, amb: AMB, giveWater, cafe, cafeEnter, cafeLeave, currentAction, chatLine, freeNext, CAFE_Z };

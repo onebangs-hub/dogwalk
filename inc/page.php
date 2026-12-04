@@ -46,7 +46,7 @@ echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] 
 }
 
 /**
- * 머리글의 [강아지와 함께하기 ▾] 큰 메뉴: 누르면 아래로 펼쳐지며 기능들이 나온다 (밖으로 산책 · 사진첩 · 산책이야기 · 맞춤 굿즈 · 게임장 · 음악방)
+ * 머리글의 [강아지와 함께하기 ▾] 큰 메뉴: 누르면 아래로 펼쳐지며 기능들이 나온다 (밖으로 산책 · 사진첩 · 산책이야기 · 음악방 · 게임장 · 상점 · 맞춤 굿즈 · 쇼핑몰 · 애견카페 · 동물병원)
  *   $cls: 단추에 붙일 class (메인 화면은 'navlink')
  */
 function feature_menu_items()
@@ -58,7 +58,12 @@ function feature_menu_items()
     if (setting('story_on', '1') === '1') { $it[] = array('story.php', setting('story_name', '산책이야기'), '칠판에 붙이는 산책 쪽지', $ic('<path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/><path d="M8.5 9h7M8.5 12.5h4"/>')); }
     if (setting('mroom_on', '1') === '1') { $it[] = array('mroom.php', setting('mroom_name', '강아지 음악방'), '강아지가 좋아하는 음악 듣기', $ic('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>')); }
     if (setting('arcade_on', '1') === '1') { $it[] = array('arcade.php', '게임장', '멍멍 카트 · 순위표', $ic('<path d="M3 15h18l-2-5h-6l-2-3H7l-1 3H5z"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/>')); }
+    // 산책 화면 안에서 여는 것: index.php?open=... 로 들어가면 산책을 시작하고 바로 연다
+    if (setting('shop_on', '1') === '1') { $it[] = array('index.php?open=shop', setting('shop_name', '멍멍 애견상점'), '포인트로 옷 · 모자 · 간식', $ic('<path d="M8.2 4 3.4 6.9l2.1 3.6 2.2-1.3V20h8.6V9.2l2.2 1.3 2.1-3.6L15.8 4a3.9 3.9 0 0 1-7.6 0z"/>')); }
     if (setting('goods_on', '1') === '1') { $it[] = array('goods.php', setting('goods_name', '맞춤 굿즈'), '내 강아지 사진으로 옷 · 가방', $ic('<path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/>')); }
+    if (setting('shop_on', '1') === '1') { $it[] = array('index.php?open=mall', setting('mall_name', '쇼핑몰'), '실제 상품 구경하기', $ic('<path d="M4 8.5h16l-1.3 11H5.3z"/><path d="M8.6 8.5V6.4a3.4 3.4 0 0 1 6.8 0v2.1"/>')); }
+    if (setting('cafe_on', '1') === '1') { $it[] = array('index.php?open=cafe', setting('cafe_name', '멍멍 애견카페'), '목줄 풀고 뛰어놀기 · 대화', $ic('<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.6a2.4 2.4 0 0 1 0 4.8H15.6"/><path d="M8 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/>')); }
+    if (setting('vet_on', '1') === '1') { $it[] = array('index.php?open=vet', setting('vet_name', '멍멍 동물병원'), 'AI 수의사 상담', $ic('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>')); }
     return $it;
 }
 function feature_menu($u, $cls = 'linkbtn')
@@ -68,7 +73,8 @@ function feature_menu($u, $cls = 'linkbtn')
     $h = '<div class="fmenu" id="fmenu"><button type="button" class="fmenu-btn ' . h($cls) . '" aria-expanded="false" aria-controls="fmenuPanel">강아지와 함께하기<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
         . '<div class="fmenu-panel" id="fmenuPanel"><div class="fmenu-grid">';
     foreach (feature_menu_items() as $i => $it) {
-        $h .= '<a href="' . h(url($it[0])) . '" class="' . ($cur === $it[0] ? 'on' : '') . '" style="--d:' . ($i * 35) . 'ms"><i>' . $it[3] . '</i><span><b>' . h($it[1]) . '</b><small>' . h($it[2]) . '</small></span></a>';
+        $op = preg_match('/[?&]open=(\w+)/', $it[0], $mm) ? $mm[1] : '';
+        $h .= '<a href="' . h(url($it[0])) . '"' . ($op !== '' ? ' data-open="' . $op . '"' : '') . ' class="' . ($cur === $it[0] ? 'on' : '') . '" style="--d:' . ($i * 35) . 'ms"><i>' . $it[3] . '</i><span><b>' . h($it[1]) . '</b><small>' . h($it[2]) . '</small></span></a>';
     }
     $h .= '</div></div></div>';
     static $once = false;
@@ -79,7 +85,7 @@ function feature_menu($u, $cls = 'linkbtn')
 .fmenu-btn { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font: inherit; color: inherit; }
 .fmenu-btn svg { width: 16px; height: 16px; transition: transform .25s ease; }
 .fmenu.open .fmenu-btn svg { transform: rotate(180deg); }
-.fmenu-panel { position: absolute; top: calc(100% + 14px); right: -12px; width: 540px; max-width: calc(100vw - 24px); z-index: 60;
+.fmenu-panel { position: absolute; top: calc(100% + 14px); right: -12px; width: 560px; max-width: calc(100vw - 24px); z-index: 60;
   background: #fffdf8; border: 1px solid rgba(62,40,23,.14); border-radius: 22px; box-shadow: 0 18px 44px rgba(62,40,23,.18);
   padding: 10px; transform-origin: top right; opacity: 0; visibility: hidden; transform: translateY(-10px) scaleY(.96);
   clip-path: inset(0 0 100% 0 round 22px); transition: opacity .2s ease, transform .3s cubic-bezier(.2,.8,.2,1), clip-path .35s cubic-bezier(.2,.8,.2,1), visibility 0s linear .35s; }
@@ -96,7 +102,10 @@ function feature_menu($u, $cls = 'linkbtn')
 .fmenu-grid small { font-size: 12px; color: #8a7560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 600px) {
   .fmenu-panel { position: fixed; top: 74px; left: 12px; right: 12px; width: auto; max-width: none; transform-origin: top center; }
-  .fmenu-grid { grid-template-columns: 1fr; }
+  .fmenu-grid { grid-template-columns: 1fr 1fr; gap: 2px; }
+  .fmenu-grid a { gap: 8px; padding: 8px 6px; }
+  .fmenu-grid i { width: 34px; height: 34px; border-radius: 11px; } .fmenu-grid i svg { width: 18px; height: 18px; }
+  .fmenu-grid b { font-size: 14px; } .fmenu-grid small { display: none; }
 }
 </style><script>
 (function () {

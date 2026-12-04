@@ -195,7 +195,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   <div class="hud-btns">
     <button type="button" id="btnEnd" class="hbtn hbtn-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg><span class="lb">산책 끝내기</span><span class="lb2">한 번 더 누르면 끝나요</span></button>
     <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
-    <button type="button" id="btnMore" class="hbtn hud-morebtn" aria-expanded="false" aria-controls="hudMore"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>강아지와 함께하기</span></button>
+    <button type="button" id="btnMore" class="hbtn hud-morebtn" aria-expanded="false" aria-controls="hudMore"><i class="hud-point" aria-hidden="true">👉</i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>강아지와 함께하기</span></button>
     <!-- [강아지와 함께하기] 를 누르면 펼쳐지는 칸 (화면을 세로로 길게 차지하지 않게 묶었다) -->
     <div class="hud-more" id="hudMore">
 <?php if ($u && setting('story_on', '1') === '1'): ?>
