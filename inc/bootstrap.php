@@ -382,7 +382,7 @@ function require_admin()
 function arcade_games()
 {
     return array(
-        'kart' => array('name' => '멍멍 카트', 'desc' => '내 캐릭터와 강아지가 카트를 타고 한강 공원 서킷을 세 바퀴 달립니다. 드리프트로 부스터를 모아 1등을 노려 보세요.', 'ready' => true, 'laps' => 3, 'min_ms' => 45000),
+        'kart' => array('name' => '멍멍 카트', 'desc' => '내 캐릭터와 강아지가 장난감 자동차를 타고 한강 공원 서킷을 세 바퀴 달립니다. 선물 꾸러미 아이템과 점프대, 드리프트 부스터로 1등을 노려 보세요.', 'ready' => true, 'laps' => 3, 'min_ms' => 45000),
         'ball' => array('name' => '공 물어 오기', 'desc' => '던진 공을 강아지가 제시간에 물어 오게 하는 게임', 'ready' => false),
         'treat' => array('name' => '간식 찾기', 'desc' => '공원 곳곳에 숨은 간식을 찾아 모으는 게임', 'ready' => false),
     );

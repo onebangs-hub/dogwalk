@@ -29,6 +29,9 @@ $cfg = array(
     'owner' => array('src' => gm_path($own), 'h' => $own ? (float)$own['height'] : 1.65, 'rot' => $own ? (float)$own['rot'] : 0),
     'dog' => array('src' => gm_path($dog), 'h' => $dog ? (float)$dog['height'] : 0.4, 'rot' => $dog ? (float)$dog['rot'] : 0),
     'nick' => $u ? $u['nickname'] : '보호자', 'dogName' => $u && $u['dog_name'] ? $u['dog_name'] : '우리 강아지',
+    'kartModel' => model_file_ok('assets/models/kart/kart.glb') ? asset('assets/models/kart/kart.glb') : '',   // Blender 로 만든 장난감 자동차
+    'engineSound' => model_file_ok('assets/audio/kart_engine.mp3') ? asset('assets/audio/kart_engine.mp3') : '',   // 달리는 소리 (되풀이)
+    'revSound' => model_file_ok('assets/audio/kart_rev.mp3') ? asset('assets/audio/kart_rev.mp3') : '',         // 출발 소리
     'rivals' => $rivals, 'best' => $best, 'pts' => (int)setting('game_pts', '10'),
 );
 ?><!DOCTYPE html>
@@ -57,6 +60,7 @@ $cfg = array(
   <canvas id="map" width="150" height="150" aria-hidden="true"></canvas>
   <div class="k-speed"><b id="hSpd">0</b><span>km/h</span></div>
   <div class="k-boost"><div class="k-gauge"><i id="hGauge"></i></div><div class="k-bottles" id="hBottles"><i></i><i></i></div></div>
+  <div class="k-item" id="hItem"><i></i><span id="hItemN">아이템 없음</span><em>Space</em></div>
   <div class="k-msg" id="hMsg"></div>
   <button type="button" class="k-pause" id="btnPause" aria-label="멈춤">II</button>
 </div>
@@ -66,6 +70,7 @@ $cfg = array(
   <div class="k-pad left"><button type="button" data-k="left" aria-label="왼쪽">◀</button><button type="button" data-k="right" aria-label="오른쪽">▶</button></div>
   <div class="k-pad right">
     <button type="button" data-k="brake" class="sm" aria-label="브레이크">브레이크</button>
+    <button type="button" data-k="item" class="item" aria-label="아이템">아이템</button>
     <button type="button" data-k="drift" aria-label="드리프트">드리프트</button>
     <button type="button" data-k="boost" class="boost" aria-label="부스터">부스터</button>
   </div>
@@ -80,10 +85,11 @@ $cfg = array(
     <p class="k-sub"><?php echo h($cfg['nick']); ?> 님과 <?php echo h($cfg['dogName']); ?>의 한강 공원 서킷 <?php echo (int)$cfg['laps']; ?>바퀴</p>
     <div class="k-keys">
       <div><b>←  →</b> 방향</div><div><b>↑</b> 가속 · <b>↓</b> 브레이크</div>
-      <div><b>Shift</b> 드리프트 (돌면서 누르기)</div><div><b>Ctrl</b> 또는 <b>Space</b> 부스터</div>
-      <div class="k-mob">휴대폰은 자동으로 달립니다. 아래 단추로 방향 · 드리프트 · 부스터를 씁니다.</div>
+      <div><b>Shift</b> 드리프트 (돌면서 누르기)</div><div><b>Ctrl</b> 또는 <b>X</b> 부스터</div>
+      <div><b>Space</b> 또는 <b>Z</b> 아이템 쓰기</div><div><b>R</b> 길로 돌아가기 · <b>Esc</b> 멈춤</div>
+      <div class="k-mob">휴대폰은 자동으로 달립니다. 아래 단추로 방향 · 아이템 · 드리프트 · 부스터를 씁니다.</div>
     </div>
-    <p class="k-tip">드리프트로 돌면 아래 게이지가 차고, 다 차면 부스터가 생깁니다. 출발 신호(GO)에 맞춰 가속하면(휴대폰은 부스터 단추) 출발 부스터!</p>
+    <p class="k-tip">길 위의 <b>선물 꾸러미</b>를 지나가면 아이템이 생겨요: 뼈다귀 로켓 · 물풍선 · 진흙 웅덩이 · 간식 부스터 · 멍멍 충격파. 노란 점프대에서는 붕 날아요!<br>드리프트로 돌면 아래 게이지가 차고, 다 차면 부스터가 생깁니다. 출발 신호(GO)에 맞춰 가속하면(휴대폰은 부스터 단추) 출발 부스터!</p>
     <p class="k-load" id="load">캐릭터를 불러오는 중…</p>
     <div class="k-btns"><button type="button" class="k-go" id="btnGo" disabled>출발하기</button><a class="k-ghost" href="<?php echo h(url('arcade.php')); ?>">게임장으로</a></div>
   </div>

@@ -23,6 +23,17 @@ button { font: inherit; cursor: pointer; }
 .k-bottles { display: flex; gap: 6px; }
 .k-bottles i { width: 26px; height: 26px; border-radius: 9px; border: 2px solid #fff; background: rgba(62, 40, 23, .45); }
 .k-bottles i.on { background: radial-gradient(circle at 40% 35%, #fff4b0, #ff8a00 70%); box-shadow: 0 0 10px #ffb347; }
+.k-item { position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(255, 248, 230, .92); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); font-weight: 900; font-size: 15px; }
+.k-item i { width: 38px; height: 38px; border-radius: 50%; background: #d9d2c4; border: 2px solid var(--ink); position: relative; }
+.k-item:not(.on) { opacity: .6; } .k-item:not(.on) span { font-weight: 700; font-size: 13px; }
+.k-item.roll i { animation: kroll .25s linear infinite; }
+.k-item em { font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: var(--ink); color: var(--cream); }
+.touch .k-item em { display: none; }
+.k-item i[class^="it-"]::after { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: var(--ink); }
+.k-item i.it-bone::after { content: '뼈'; } .k-item i.it-balloon::after { content: '물'; color: #fff; } .k-item i.it-mud::after { content: '흙'; color: #fff; } .k-item i.it-treat::after { content: '간식'; font-size: 10px; } .k-item i.it-bark::after { content: '멍!'; color: #fff; }
+@keyframes kroll { to { transform: rotate(360deg); } }
+.k-pad.right button.item { background: rgba(95, 184, 255, .7); }
+@media (max-width: 720px) { .k-item { top: calc(64px + env(safe-area-inset-top)); left: 14px; transform: none; } }
 .k-msg { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -10px) scale(.9); padding: 10px 22px; border-radius: 999px; background: var(--ink); color: var(--cream); font-size: 22px; font-weight: 900; opacity: 0; transition: opacity .2s, transform .2s; white-space: nowrap; }
 .k-msg.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
 .k-pause { pointer-events: auto; position: absolute; right: 176px; top: calc(12px + env(safe-area-inset-top)); width: 44px; height: 44px; border-radius: 14px; border: 2px solid var(--ink); background: rgba(255, 248, 230, .92); font-weight: 900; box-shadow: 0 3px 0 var(--ink); }
