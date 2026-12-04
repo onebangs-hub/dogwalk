@@ -59,10 +59,10 @@ admin_head('애견신문', 'news.php', '네이버 뉴스 검색 API 로 반려�
     <label>면(섹션)과 검색어 <small>한 줄에 "면 이름|검색어1,검색어2" (검색어는 면마다 4개까지)</small>
       <textarea name="news_sections" style="min-height:96px"><?php echo h(setting('news_sections', '')); ?></textarea></label>
     <div class="row">
-      <label>네이버 Client ID<input name="news_id" autocomplete="off" placeholder="<?php echo $idSet ? '저장됨 (바꿀 때만 입력)' : ''; ?>"></label>
-      <label>네이버 Client Secret<input name="news_secret" autocomplete="off" placeholder="<?php echo trim((string)setting('news_secret', '')) !== '' ? '저장됨 ••••' : ''; ?>"></label>
+      <label>API HUB Client ID<input name="news_id" autocomplete="off" placeholder="<?php echo $idSet ? '저장됨 (바꿀 때만 입력)' : ''; ?>"></label>
+      <label>API HUB Client Secret<input name="news_secret" autocomplete="off" placeholder="<?php echo trim((string)setting('news_secret', '')) !== '' ? '저장됨 ••••' : ''; ?>"></label>
     </div>
-    <p class="hint">developers.naver.com &gt; Application &gt; 애플리케이션 등록 &gt; 사용 API: <b>검색</b>, 환경: <b>WEB 설정</b>(https://www.dogwalk.kr). 하루 25,000번까지 무료입니다.</p>
+    <p class="hint">네이버 클라우드 플랫폼 콘솔 &gt; <b>NAVER API HUB</b> &gt; 신청하기 &gt; Application 등록 &gt; <b>뉴스 검색</b> 선택 &gt; 인증 정보에서 Client ID / Secret 복사. (developers.naver.com 의 예전 키는 쓸 수 없습니다.)</p>
     <?php if ($idSet): ?><label class="check"><input type="checkbox" name="news_key_clear"> 저장된 키 지우기</label><?php endif; ?>
     <div><button class="b pri">저장</button></div>
   </form>

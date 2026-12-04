@@ -29,15 +29,16 @@ function news_ready() { return trim((string)setting('news_id', '')) !== '' && tr
 function news_api($q, $start)
 {
     if (!function_exists('curl_init')) { return array('error' => 'PHP curl 확장이 필요합니다.'); }
-    $ch = curl_init('https://openapi.naver.com/v1/search/news.json?' . http_build_query(array('query' => $q, 'display' => 100, 'start' => $start, 'sort' => 'date')));
+    // 네이버 검색 API는 NAVER API HUB(네이버 클라우드 플랫폼)로 옮겨졌습니다.
+    $ch = curl_init('https://naverapihub.apigw.ntruss.com/search/v1/news?' . http_build_query(array('query' => $q, 'display' => 100, 'start' => $start, 'sort' => 'date')));
     curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6,
-        CURLOPT_HTTPHEADER => array('X-Naver-Client-Id: ' . trim(setting('news_id')), 'X-Naver-Client-Secret: ' . trim(setting('news_secret')))));
+        CURLOPT_HTTPHEADER => array('X-NCP-APIGW-API-KEY-ID: ' . trim(setting('news_id')), 'X-NCP-APIGW-API-KEY: ' . trim(setting('news_secret')))));
     $body = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
     $j = json_decode((string)$body, true);
     if ($code !== 200 || !is_array($j)) {
-        $m = is_array($j) && isset($j['errorMessage']) ? $j['errorMessage'] : ($err !== '' ? $err : 'HTTP ' . $code);
-        if ($code === 401) { $m = 'Client ID / Secret 이 맞지 않습니다. (' . $m . ')'; }
-        elseif ($code === 429) { $m = '오늘 검색 한도(하루 25,000번)를 넘었습니다.'; }
+        $m = is_array($j) && isset($j['errorMessage']) ? $j['errorMessage'] : (is_array($j) && isset($j['error']['message']) ? $j['error']['message'] : ($err !== '' ? $err : 'HTTP ' . $code));
+        if ($code === 401 || $code === 403) { $m = 'Client ID / Secret 이 맞지 않거나 Application 에 뉴스 검색 API가 선택되지 않았습니다. (' . $m . ')'; }
+        elseif ($code === 429) { $m = '검색 한도를 넘었습니다. (' . $m . ')'; }
         return array('error' => $m);
     }
     return isset($j['items']) ? $j['items'] : array();
