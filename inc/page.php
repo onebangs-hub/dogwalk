@@ -14,6 +14,7 @@ function page_head($title, $page = '')
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo h($title); ?> · <?php echo h(setting('site_title')); ?></title>
+<?php echo seo_head($title . ' · ' . setting('site_title'), $page === 'story' ? '강아지와 산책하며 있었던 일을 쪽지로 붙이는 ' . setting('site_title') . '의 산책이야기 칠판. 다른 보호자들의 산책 이야기를 읽어 보세요.' : '', $page === 'story' ? 'story.php' : '', $page === 'story'); ?>
 <link rel="icon" href="<?php echo h(asset('assets/img/icon-192.png')); ?>">
 <link rel="stylesheet" href="<?php echo h(asset('assets/css/site.css')); ?>">
 <?php if (setting('pwa_enabled') === '1'): ?><link rel="manifest" href="<?php echo h(url('manifest.php')); ?>"><meta name="theme-color" content="<?php echo h(setting('pwa_theme')); ?>"><?php endif; ?>

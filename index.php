@@ -138,8 +138,16 @@ $needLogin = false;                                          // 로그인 없이
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title><?php echo h($title); ?> - 3D 강아지 산책</title>
-<meta name="description" content="<?php echo h(setting('site_desc')); ?>">
+<title><?php echo h(setting('seo_title', $title . ' - 3D 강아지 산책')); ?></title>
+<?php echo seo_head(setting('seo_title', $title), setting('seo_desc'), ''); ?>
+<script type="application/ld+json"><?php
+$base = rtrim(setting('seo_url', ''), '/'); if ($base === '') { $base = rtrim(full_url(''), '/'); }
+echo json_encode(array('@context' => 'https://schema.org', '@graph' => array(
+    array('@type' => 'WebSite', '@id' => $base . '/#website', 'url' => $base . '/', 'name' => setting('site_title'), 'alternateName' => array('도그워크', 'DogWalk', '강아지 산책 게임'), 'inLanguage' => 'ko-KR'),
+    array('@type' => 'VideoGame', 'name' => setting('site_title') . ' - 3D 강아지 산책 게임', 'url' => $base . '/', 'description' => setting('seo_desc'), 'image' => $base . '/assets/img/og.jpg',
+        'genre' => array('시뮬레이션', '캐주얼'), 'gamePlatform' => 'Web browser', 'applicationCategory' => 'GameApplication', 'operatingSystem' => 'Any', 'inLanguage' => 'ko-KR',
+        'offers' => array('@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'KRW')),
+)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?></script>
 <?php if (setting('pwa_enabled') === '1'): ?><link rel="manifest" href="manifest.php"><meta name="theme-color" content="<?php echo h(setting('pwa_theme')); ?>"><?php endif; ?>
 <link rel="icon" href="assets/img/icon-192.png">
 <link rel="stylesheet" href="<?php echo h(asset('assets/css/style.css')); ?>">

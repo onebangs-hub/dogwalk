@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api.php
+Disallow: /push_api.php
+Disallow: /install.php
+Disallow: /login.php
+Disallow: /logout.php
+Disallow: /mypage.php
+Disallow: /photos.php
+Disallow: /charge.php
+Disallow: /charge_return.php
+Disallow: /cron.php
+Disallow: /data/
+Disallow: /tools/
+
+Sitemap: https://www.dogwalk.kr/sitemap.xml

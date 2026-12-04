@@ -44,6 +44,30 @@ function full_url($path = '')
     $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : 'localhost';
     return (is_https() ? 'https://' : 'http://') . $host . url($path);
 }
+/** 검색 노출용 머리말: 대표 주소(canonical)·설명·공유 미리보기(Open Graph)·소유 확인 메타태그. $path 는 사이트 안 주소('' = 첫 화면) */
+function seo_head($title, $desc = '', $path = '', $index = true)
+{
+    $base = rtrim(setting('seo_url', ''), '/');
+    if ($base === '') { $base = rtrim(full_url(''), '/'); }
+    $canon = $base . '/' . ltrim($path, '/');
+    if ($desc === '') { $desc = setting('seo_desc'); }
+    $img = $base . '/assets/img/og.jpg';
+    $o = '<meta name="description" content="' . h($desc) . '">' . "\n";
+    if ($index && setting('seo_keywords') !== '') { $o .= '<meta name="keywords" content="' . h(setting('seo_keywords')) . '">' . "\n"; }
+    $o .= '<meta name="robots" content="' . ($index ? 'index, follow, max-image-preview:large' : 'noindex, follow') . '">' . "\n";
+    if ($index) { $o .= '<link rel="canonical" href="' . h($canon) . '">' . "\n"; }
+    $o .= '<meta property="og:type" content="website">' . "\n" . '<meta property="og:site_name" content="' . h(setting('site_title')) . '">' . "\n"
+        . '<meta property="og:locale" content="ko_KR">' . "\n"
+        . '<meta property="og:title" content="' . h($title) . '">' . "\n" . '<meta property="og:description" content="' . h($desc) . '">' . "\n"
+        . '<meta property="og:url" content="' . h($canon) . '">' . "\n" . '<meta property="og:image" content="' . h($img) . '">' . "\n"
+        . '<meta property="og:image:width" content="1200">' . "\n" . '<meta property="og:image:height" content="630">' . "\n"
+        . '<meta name="twitter:card" content="summary_large_image">' . "\n" . '<meta name="twitter:title" content="' . h($title) . '">' . "\n"
+        . '<meta name="twitter:description" content="' . h($desc) . '">' . "\n" . '<meta name="twitter:image" content="' . h($img) . '">' . "\n";
+    if (setting('google_verify') !== '') { $o .= '<meta name="google-site-verification" content="' . h(setting('google_verify')) . '">' . "\n"; }
+    if (setting('naver_verify') !== '') { $o .= '<meta name="naver-site-verification" content="' . h(setting('naver_verify')) . '">' . "\n"; }
+    $o .= '<link rel="apple-touch-icon" href="' . h(url('assets/img/icon-192.png')) . '">' . "\n";
+    return $o;
+}
 function asset($path)
 {
     $full = DW_ROOT . '/' . $path;
@@ -100,6 +124,12 @@ function settings_defaults()
     $c = $GLOBALS['dw_config'];
     return array(
         'site_title' => $c['site_title'], 'site_desc' => '강아지와 함께 한강을 걷는 3D 산책',
+        // 검색 노출 (구글·네이버): 검색 결과에 보이는 제목·설명, 대표 주소, 소유 확인 코드
+        'seo_url' => 'https://www.dogwalk.kr',
+        'seo_title' => '도그워크 DogWalk - 강아지 산책 게임 | 3D 강아지 산책',
+        'seo_desc' => '설치·회원가입 없이 웹브라우저에서 바로 하는 3D 강아지 산책 게임. 말티푸·골든리트리버·시바견 등 강아지 7종과 한강·서울숲·해운대·제주 해안길 등 산책길 9곳을 함께 걸어 보세요.',
+        'seo_keywords' => '강아지 산책 게임,강아지 게임,3D 강아지 산책,도그워크,DogWalk,반려견 게임,강아지 키우기 게임,웹게임,브라우저 게임,한강 산책,서울숲 산책,말티푸,골든리트리버',
+        'google_verify' => '', 'naver_verify' => '',
         'leash' => $c['leash'], 'treat_count' => $c['treat_count'],
         'walk_speed' => $c['walk_speed'], 'run_speed' => $c['run_speed'],
         'default_time' => 'day', 'guest_play' => '1', 'history_rows' => '30', 'presence' => '1', 'look' => 'real', 'outline' => '1',

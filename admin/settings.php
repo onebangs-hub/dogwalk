@@ -21,6 +21,16 @@ if (is_post()) {
             }
         }
         flash('앱 설치 설정을 저장했습니다.');
+    } elseif ($act === 'seo') {                                // 검색 노출: 소유 확인 코드는 메타태그를 통째로 붙여 넣어도 content 값만 남긴다
+        foreach (array('google_verify', 'naver_verify') as $k) {
+            $v = trim((string)post($k));
+            if (preg_match('/content\s*=\s*["\']([^"\']+)["\']/i', $v, $m)) { $v = $m[1]; }
+            $_POST[$k] = preg_replace('/[^A-Za-z0-9_\-]/', '', $v);
+        }
+        $_POST['seo_url'] = rtrim(trim((string)post('seo_url')), '/');
+        save_settings_from_post(array('seo_url' => array('text', 100), 'seo_title' => array('text', 70), 'seo_desc' => array('text', 200), 'seo_keywords' => array('text', 300),
+            'google_verify' => array('text', 100), 'naver_verify' => array('text', 100)));
+        flash('검색 노출 설정을 저장했습니다.');
     } elseif ($act === 'npc') {
         save_settings_from_post(array('npc_count' => array('int', 0, 60)));
         flash('가상 보호자 수를 저장했습니다.');
@@ -63,6 +73,14 @@ $in = function ($k, $label, $hint = '', $max = 200) use ($S) { echo '<label>' . 
     <label>큰 제목 <small>줄을 바꾸면 화면에서도 줄이 바뀝니다</small><textarea name="hero_title" style="min-height:64px"><?php echo h($S['hero_title']); ?></textarea></label>
     <label>소개 글<textarea name="hero_lead" style="min-height:84px"><?php echo h($S['hero_lead']); ?></textarea></label>
     <label>할 수 있는 것 <small>비회원 첫 화면에 동그랗게 표시됩니다. 한 줄에 하나씩, 비우면 숨김</small><textarea name="hero_acts" style="min-height:96px"><?php echo h($S['hero_acts']); ?></textarea></label>
+    <div><button class="b pri">저장</button></div></form></div>
+<div class="card"><h2>검색 노출 (구글 · 네이버) <small class="hint">검색 결과에 보이는 제목·설명과 소유 확인 코드</small></h2>
+  <form method="post" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="seo">
+    <div class="row"><?php $in('seo_url', '대표 주소', '예: https://www.dogwalk.kr', 100); $in('seo_title', '검색 제목', '60자 안팎', 70); ?></div>
+    <label>검색 설명 <small>검색 결과 제목 아래에 보이는 글 (80~150자 권장)</small><textarea name="seo_desc" maxlength="200" style="min-height:64px"><?php echo h($S['seo_desc']); ?></textarea></label>
+    <?php $in('seo_keywords', '검색어', '쉼표로 구분', 300); ?>
+    <div class="row"><?php $in('google_verify', '구글 소유 확인 코드', 'Search Console &gt; HTML 태그의 content 값', 100); $in('naver_verify', '네이버 소유 확인 코드', '서치어드바이저 &gt; HTML 태그의 content 값', 100); ?></div>
+    <p class="hint">메타태그를 통째로 붙여 넣어도 코드만 골라 저장합니다. 사이트맵: <a href="<?php echo h(url('sitemap.xml')); ?>" target="_blank">sitemap.xml</a> · <a href="<?php echo h(url('robots.txt')); ?>" target="_blank">robots.txt</a></p>
     <div><button class="b pri">저장</button></div></form></div>
 <div class="card"><h2>사업자 정보 <small class="hint">화면 아래에 표시 (상호를 비우면 숨김)</small></h2>
   <form method="post" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="company">
