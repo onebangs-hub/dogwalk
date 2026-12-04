@@ -796,5 +796,8 @@ function dw_migrate($from)
             KEY ix_day (day, hidden, pub_at), KEY ix_link (link(190))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
+    if ($from < 60) {                                  // 애견신문: 1면 기사의 원문 대표 사진 주소 (NULL = 아직 안 찾아봄, '' = 없음)
+        try { db()->exec("ALTER TABLE dw_news ADD img VARCHAR(500) NULL DEFAULT NULL"); } catch (Exception $e) { }
+    }
     set_setting('schema_ver', DW_SCHEMA);
 }

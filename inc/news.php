@@ -149,6 +149,39 @@ function news_auto()
     }
 }
 
+/** 기사 원문의 대표 사진 주소 (og:image). 못 찾으면 '' */
+function news_ogimage($url)
+{
+    if (!function_exists('curl_init') || !preg_match('#^https?://#i', $url)) { return ''; }
+    $buf = '';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, array(CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 5, CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; DogWalkNews/1.0; +https://www.dogwalk.kr)', CURLOPT_ENCODING => '',
+        CURLOPT_WRITEFUNCTION => function ($c, $d) use (&$buf) { $buf .= $d; return strlen($buf) > 300000 ? 0 : strlen($d); }));   // 앞부분만 읽는다
+    curl_exec($ch); $final = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL); curl_close($ch);
+    $img = '';
+    foreach (array('og:image', 'twitter:image') as $p) {
+        if (preg_match('#<meta[^>]+(?:property|name)\s*=\s*["\']' . preg_quote($p, '#') . '["\'][^>]*>#i', $buf, $m)
+            && preg_match('#content\s*=\s*["\']([^"\']+)["\']#i', $m[0], $c)) { $img = html_entity_decode(trim($c[1]), ENT_QUOTES, 'UTF-8'); break; }
+    }
+    if ($img === '') { return ''; }
+    if (strpos($img, '//') === 0) { $img = 'https:' . $img; }
+    elseif (!preg_match('#^https?://#i', $img)) { $b = parse_url($final !== '' ? $final : $url); if (empty($b['host'])) { return ''; } $img = 'https://' . $b['host'] . ($img[0] === '/' ? '' : '/') . $img; }
+    $img = preg_replace('#^http://#i', 'https://', $img);                    // 우리 사이트가 https 라서
+    return strlen($img) <= 500 ? $img : '';
+}
+
+/** 1면 기사의 사진: 처음 보여 줄 때 한 번만 찾아서 저장 */
+function news_lead_img(&$r)
+{
+    if (!$r) { return ''; }
+    if (!array_key_exists('img', $r) || $r['img'] === null) {
+        $r['img'] = news_ogimage($r['link'] !== '' ? $r['link'] : $r['nlink']);
+        q('UPDATE dw_news SET img = ? WHERE id = ?', array($r['img'], (int)$r['id']));
+    }
+    return (string)$r['img'];
+}
+
 /** 한 호의 기사 (면 순서대로) */
 function news_issue($day)
 {
