@@ -46,7 +46,7 @@ echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] 
 }
 
 /**
- * 머리글의 [기능 ▾] 큰 메뉴: 누르면 아래로 펼쳐지며 기능들이 나온다 (밖으로 산책 · 사진첩 · 산책이야기 · 맞춤 굿즈 · 게임장 · 음악방)
+ * 머리글의 [강아지와 함께하기 ▾] 큰 메뉴: 누르면 아래로 펼쳐지며 기능들이 나온다 (밖으로 산책 · 사진첩 · 산책이야기 · 맞춤 굿즈 · 게임장 · 음악방)
  *   $cls: 단추에 붙일 class (메인 화면은 'navlink')
  */
 function feature_menu_items()
@@ -65,7 +65,7 @@ function feature_menu($u, $cls = 'linkbtn')
 {
     if (!$u) { return ''; }
     $cur = basename(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '');
-    $h = '<div class="fmenu" id="fmenu"><button type="button" class="fmenu-btn ' . h($cls) . '" aria-expanded="false" aria-controls="fmenuPanel">기능<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+    $h = '<div class="fmenu" id="fmenu"><button type="button" class="fmenu-btn ' . h($cls) . '" aria-expanded="false" aria-controls="fmenuPanel">강아지와 함께하기<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
         . '<div class="fmenu-panel" id="fmenuPanel"><div class="fmenu-grid">';
     foreach (feature_menu_items() as $i => $it) {
         $h .= '<a href="' . h(url($it[0])) . '" class="' . ($cur === $it[0] ? 'on' : '') . '" style="--d:' . ($i * 35) . 'ms"><i>' . $it[3] . '</i><span><b>' . h($it[1]) . '</b><small>' . h($it[2]) . '</small></span></a>';

@@ -4637,7 +4637,7 @@ function resetWalk() {
 /* ------------------------------------------------------------------ */
 /* 소리: 기본은 보호자 발걸음 소리, 산책 화면 위쪽에서 배경음악으로 바꾸거나 끌 수 있다 */
 /* ------------------------------------------------------------------ */
-const sound = { mode: 'steps', ctx: null, noise: null, acc: 0, foot: 0, audio: null, stepBuf: null, stepAt: [], stepLast: -1, barkBuf: null, barkT: 0 };
+const sound = { quiet: new Set(), mode: 'steps', ctx: null, noise: null, acc: 0, foot: 0, audio: null, stepBuf: null, stepAt: [], stepLast: -1, barkBuf: null, barkT: 0 };
 function soundCtx() {
   if (sound.ctx) return sound.ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -4691,7 +4691,7 @@ function bark(times) {
 }
 /* 걸은 거리만큼 쌓다가 한 걸음마다 '툭' 소리를 낸다 (왼발·오른발 음색을 조금 다르게) */
 function stepSound(moved, run) {
-  if (sound.mode !== 'steps' || !sound.ctx) return;
+  if (sound.mode !== 'steps' || !sound.ctx || sound.quiet.size) return;
   sound.acc += moved;
   const stride = run ? 1.05 : 0.68;
   if (sound.acc < stride) return;
@@ -4724,7 +4724,7 @@ function stepSound(moved, run) {
 function soundApply() {
   if (!sound.audio) { sound.audio = new Audio(); sound.audio.loop = true; sound.audio.volume = clamp(CFG.musicVolume / 100, 0, 1); }
   const m = /^m(\d+)$/.exec(sound.mode), track = m ? CFG.music[+m[1]] : null;
-  if (track && game.running) {
+  if (track && game.running && !sound.quiet.size) {
     if (sound.audio.getAttribute('data-src') !== track.src) { sound.audio.src = track.src; sound.audio.setAttribute('data-src', track.src); }
     sound.audio.play().catch(() => {});
   } else sound.audio.pause();
@@ -4749,7 +4749,7 @@ function ambientInit() {               // 산책을 시작하는 순간(브라�
   if (p2) p2.then(() => { if (AMB.cur !== 1 && !AMB.xf) { AMB.el[1].pause(); AMB.el[1].currentTime = 0; } }).catch(() => {});
 }
 function ambientApply() {
-  const ctx = sound.ctx, want = !!(AMB.gain && game.running && sound.mode !== 'off');
+  const ctx = sound.ctx, want = !!(AMB.gain && game.running && sound.mode !== 'off' && !sound.quiet.size);
   if (want === AMB.on) return;
   AMB.on = want; clearInterval(AMB.timer);
   if (!want) { AMB.el.forEach((el) => el.pause()); return; }
@@ -4781,6 +4781,11 @@ function soundStart() {           // 산책 시작 버튼을 누른 순간(브�
   if (ctx && ctx.state === 'suspended') ctx.resume();
   sound.acc = 0;
   ambientInit();
+  soundApply();
+}
+/* 애견카페·동물병원·음악방·게임장에 들어가 있는 동안은 산책길 배경음악·발걸음·코스 소리를 끈다 (나오면 다시 켠다) */
+function soundQuiet(key, on) {
+  if (on) sound.quiet.add(key); else sound.quiet.delete(key);
   soundApply();
 }
 function soundStop() { if (sound.audio) sound.audio.pause(); ambientApply(); }
@@ -6104,7 +6109,7 @@ function vetEnter() {
 }
 function vetOpen() {
   if (!VET) return;
-  vet.open = true;
+  vet.open = true; soundQuiet('vet', true);
   if (game.auto) { game.auto = false; $('btnAuto').classList.remove('on'); $('btnAutoPad').classList.remove('on'); $('btnAuto').textContent = '자동 걷기'; }
   if (!vet.sid) vet.sid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
   show('vetLayer', true);
@@ -6114,7 +6119,7 @@ function vetOpen() {
   docStart();
 }
 function vetClose() {
-  vet.open = false; show('vetLayer', false); docStop(); ttsStop();
+  vet.open = false; show('vetLayer', false); docStop(); ttsStop(); soundQuiet('vet', false);
   const s = vet.site;                                         // 어디서 들어왔든 나오면 병원 문 앞
   if (s && Math.hypot(owner.pos.x - s.doorX, owner.pos.z - s.doorZ) > 4) {
     const fx = Math.sin(s.ry), fz = Math.cos(s.ry);
@@ -7043,7 +7048,7 @@ function cafeEnter() {
     if (game.auto) { game.auto = false; $('btnAuto').classList.remove('on'); $('btnAutoPad').classList.remove('on'); $('btnAuto').textContent = '자동 걷기'; }
     if (ball.active) { ball.active = false; ball.held = false; ball.mesh.visible = false; }
     clearGhosts();
-    cafe.inside = true; cafe.synced = false; cafe.last = -1; cafe.seen = {}; cafe.seat = 0;
+    cafe.inside = true; cafe.synced = false; cafe.last = -1; cafe.seen = {}; cafe.seat = 0; soundQuiet('cafe', true);
     cafeMarkShow(cafe.markIn, false); cafeMarkShow(cafe.markOut, true);
     owner.pos.set(0, 0, CAFE_Z - 2.6); owner.heading = 0; owner.speed = 0; owner.crouch = 0; owner.crouchWant = false;
     dog.pos.set(1.0, 0, CAFE_Z - 1.6); dog.heading = 0; dog.tension = 0; dog.leashLen = CFG.leash; dog.treat = null; dog.drinking = false; dog.jumpY = 0;
@@ -7066,7 +7071,7 @@ function cafeEnter() {
 }
 /* 카페 안의 것을 정리한다 (나갈 때, 산책을 끝낼 때) */
 function cafeClear() {
-  cafe.inside = false; cafe.synced = false; cafe.seat = 0; foodClearMine(); cafeMenuOpen(false);
+  cafe.inside = false; cafe.synced = false; cafe.seat = 0; foodClearMine(); cafeMenuOpen(false); soundQuiet('cafe', false);
   if (owner.sitting && owner.bench && owner.bench.stool) { owner.sitting = false; owner.bench = null; }   // 파라솔 의자에 앉은 채 나갈 때
   cafeMarkShow(cafe.markIn, true); cafeMarkShow(cafe.markOut, false);
   Array.from(cafe.others.keys()).forEach(otherDrop);
@@ -7470,4 +7475,4 @@ function frame() {
 frame();
 
 // 자동 점검/디버깅용
-window.__dogwalk = { npcs, vet, vetOpen, vetClose, vetSay, vetAsk, scene, camera, game, owner, dog, keys, cam, camTarget, ball, throwBall, doAction, endWalk, setAuto, sound, bark, doTrick, dbg: DBG, ghosts, benches, treats, billboards, wearSet, wearClear, wearDebug, WORN, shop, shopOpen, shopClose, swapModel, CFG, world: WORLD, amb: AMB, giveWater, cafe, cafeEnter, cafeLeave, currentAction, chatLine, freeNext, CAFE_Z };
+window.__dogwalk = { soundQuiet, npcs, vet, vetOpen, vetClose, vetSay, vetAsk, scene, camera, game, owner, dog, keys, cam, camTarget, ball, throwBall, doAction, endWalk, setAuto, sound, bark, doTrick, dbg: DBG, ghosts, benches, treats, billboards, wearSet, wearClear, wearDebug, WORN, shop, shopOpen, shopClose, swapModel, CFG, world: WORLD, amb: AMB, giveWater, cafe, cafeEnter, cafeLeave, currentAction, chatLine, freeNext, CAFE_Z };

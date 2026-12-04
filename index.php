@@ -195,8 +195,8 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   <div class="hud-btns">
     <button type="button" id="btnEnd" class="hbtn hbtn-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg><span class="lb">산책 끝내기</span><span class="lb2">한 번 더 누르면 끝나요</span></button>
     <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
-    <button type="button" id="btnMore" class="hbtn hud-morebtn" aria-expanded="false" aria-controls="hudMore"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>메뉴</span></button>
-    <!-- [메뉴] 를 누르면 펼쳐지는 칸 (화면을 세로로 길게 차지하지 않게 묶었다) -->
+    <button type="button" id="btnMore" class="hbtn hud-morebtn" aria-expanded="false" aria-controls="hudMore"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>강아지와 함께하기</span></button>
+    <!-- [강아지와 함께하기] 를 누르면 펼쳐지는 칸 (화면을 세로로 길게 차지하지 않게 묶었다) -->
     <div class="hud-more" id="hudMore">
 <?php if ($u && setting('story_on', '1') === '1'): ?>
       <button type="button" id="btnStory" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/><path d="M8.5 9h7M8.5 12.5h4"/></svg><?php echo h(setting('story_name', '산책이야기')); ?></button>
@@ -460,22 +460,6 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       </div>
       <button type="button" id="btnStart" class="btn-go">산책 시작</button>
     </div>
-    <?php if ($u): ?>
-    <!-- 휴대폰에서만 보이는 칸: 밖으로 산책 가기 (밖에서 강아지와 걷는 산책 기록) -->
-    <a class="real-cta" href="<?php echo h(url('walk.php')); ?>">
-      <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.2-5.4 6.2-10.4a6.2 6.2 0 0 0-12.4 0C5.8 15.6 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.3"/></svg></i>
-      <em><b>밖으로 산책 가기</b><span>밖에서 걸은 길 · 거리 · 강아지 칼로리를 남겨요</span></em>
-      <svg class="arr" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg>
-    </a>
-    <?php endif; ?>
-    <?php if (setting('arcade_on', '1') === '1'): ?>
-    <!-- 휴대폰에서만 보이는 칸: 게임장 -->
-    <a class="real-cta arc-cta" href="arcade.php">
-      <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18l-2-5h-6l-2-3H7l-1 3H5z"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg></i>
-      <em><b>게임장 · 멍멍 카트</b><span>내 캐릭터와 강아지로 카트 경주</span></em>
-      <svg class="arr" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg>
-    </a>
-    <?php endif; ?>
     <a class="cue" href="#more">조작 방법과 기능<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></a>
   </section>
 
@@ -707,7 +691,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <li><b>공 던지기</b><span>Space를 누르면 줄이 길어지고 강아지가 공을 물어 옵니다. 돌아오면 앉아서 받습니다.</span></li>
       <li><b>개인기</b><span>앉아, 손, 점프, 돌아. 아래쪽 [행동] 버튼을 누르면 나오는 메뉴에서 고르거나 숫자 1~4를 누르면 강아지가 보호자 앞으로 와서 합니다.</span></li>
       <li><b>물 주기</b><span>걷다 보면 수분이 줄어듭니다. [행동] 메뉴의 물 주기 또는 숫자 5를 누르면 보호자가 물그릇을 내밀고 강아지가 다가와 마십니다. 수분이 차고 체력도 조금 돌아옵니다.</span></li>
-      <?php if (setting('cafe_on', '1') === '1'): ?><li><b>애견카페</b><span>오른쪽 위 [메뉴] &gt; [애견카페]를 누르면 바로 들어갑니다. 안에서는 목줄을 풀어 강아지가 마음껏 뛰어놀고 급수대에서 스스로 물을 마십니다. 파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있고(Enter), [카페 나가기]를 누르면 들어갔던 그 자리로 돌아옵니다.</span></li><?php endif; ?>
+      <?php if (setting('cafe_on', '1') === '1'): ?><li><b>애견카페</b><span>오른쪽 위 [강아지와 함께하기] &gt; [애견카페]를 누르면 바로 들어갑니다. 안에서는 목줄을 풀어 강아지가 마음껏 뛰어놀고 급수대에서 스스로 물을 마십니다. 파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있고(Enter), [카페 나가기]를 누르면 들어갔던 그 자리로 돌아옵니다.</span></li><?php endif; ?>
       <li><b>행동 (E)</b><span>배변 치우기, 강아지 쓰다듬기. 벤치는 의자 위에 뜨는 [쉬기]를 누르면 앉고, 일어날 때는 [행동]입니다.</span></li>
       <li><b>사진 (P)</b><span>오른쪽 위 [사진]을 누르면 지금 화면을 담습니다. 조작 버튼은 빠지고 아래에 이름과 코스, 걸은 거리, 날짜가 붙습니다. [사진 저장]으로 내려받으세요.</span></li>
       <li><b>체력</b><span>체력이 떨어지면 강아지가 느려집니다. 벤치에 앉아 쉬면 회복됩니다.</span></li>
@@ -805,8 +789,9 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 (function () {
   var b = document.getElementById('btnArcade'), L = document.getElementById('arcadeLayer'), f = document.getElementById('arcadeFrame');
   if (!b || !L) return;
-  function close() { L.classList.add('hidden'); f.src = 'about:blank'; b.blur(); }
-  b.addEventListener('click', function () { f.src = 'arcade.php?embed=1'; L.classList.remove('hidden'); });
+  function q(on) { if (window.__dogwalk && window.__dogwalk.soundQuiet) window.__dogwalk.soundQuiet('arcade', on); }   // 산책길 소리는 잠시 끈다
+  function close() { L.classList.add('hidden'); f.src = 'about:blank'; b.blur(); q(false); }
+  b.addEventListener('click', function () { f.src = 'arcade.php?embed=1'; L.classList.remove('hidden'); q(true); });
   document.getElementById('arcadeClose').addEventListener('click', close);
   L.addEventListener('click', function (e) { if (e.target === L) close(); });
 })();
@@ -824,8 +809,9 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 (function () {
   var b = document.getElementById('btnMroom'), L = document.getElementById('mroomLayer'), f = document.getElementById('mroomFrame');
   if (!b || !L) return;
-  function close() { L.classList.add('hidden'); f.removeAttribute('src'); f.src = 'about:blank'; b.blur(); }
-  b.addEventListener('click', function () { f.src = 'mroom.php?embed=1'; L.classList.remove('hidden'); });
+  function q(on) { if (window.__dogwalk && window.__dogwalk.soundQuiet) window.__dogwalk.soundQuiet('mroom', on); }    // 산책길 소리는 잠시 끈다
+  function close() { L.classList.add('hidden'); f.removeAttribute('src'); f.src = 'about:blank'; b.blur(); q(false); }
+  b.addEventListener('click', function () { f.src = 'mroom.php?embed=1'; L.classList.remove('hidden'); q(true); });
   document.getElementById('mroomClose').addEventListener('click', close);
   L.addEventListener('click', function (e) { if (e.target === L) close(); });
 })();
