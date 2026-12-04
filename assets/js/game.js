@@ -3082,6 +3082,31 @@ function makeAnimator(model, clips, walkRef, runRef) {
   };
   const A = { idle: mk(idleC), walk: mk(walkC), run: mk(runC), sit: mk(sitC) };
   const w = { idle: A.idle ? 1 : 0, walk: 0, run: 0, sit: 0 };
+  // 앉은 자세 바로잡기: 모델의 앉기 동작은 상체를 앞으로 숙이고 있어서, 앉아 있는 동안 허리·목을 곧게 세운다
+  const bone = (re) => { let b = null; model.traverse((o) => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
+  const spine = bone(/spine$/i), head = bone(/head$/i);
+  const upper = [bone(/spine1$/i), bone(/spine2$/i), bone(/neck$/i), head].filter(Boolean).map((b) => ({ b, rest: b.quaternion.clone() }));
+  // 팔은 서 있을 때(대기 동작)처럼 자연스럽게 내린다: 대기 동작의 팔 자세를 한 번 읽어 둔다
+  const arms = [];
+  if (A.idle && A.sit) {
+    const names = [/leftshoulder$/i, /leftarm$/i, /leftforearm$/i, /lefthand$/i, /rightshoulder$/i, /rightarm$/i, /rightforearm$/i, /righthand$/i];
+    A.idle.setEffectiveWeight(1); mixer.update(0);
+    names.forEach((re) => { const b = bone(re); if (b) arms.push({ b, idle: b.quaternion.clone() }); });
+    A.idle.setEffectiveWeight(0);
+  }
+  const sitUpright = (k) => {
+    if (!spine || !head || k <= 0.01) return;
+    upper.forEach((u) => u.b.quaternion.slerp(u.rest, k));               // 등 위쪽과 목은 곧게
+    arms.forEach((u) => u.b.quaternion.slerp(u.idle, k));                // 팔은 내려놓는다
+    model.updateMatrixWorld(true);
+    spine.getWorldPosition(_suA); head.getWorldPosition(_suB);
+    _suB.sub(_suA).normalize();                                           // 지금 허리에서 머리 쪽 방향
+    _suUp.setFromMatrixColumn(model.matrixWorld, 1).normalize();          // 모델의 위쪽
+    _suQ.setFromUnitVectors(_suB, _suUp);
+    _suQ.slerp(_suI, 1 - k);
+    spine.getWorldQuaternion(_suW); spine.parent.getWorldQuaternion(_suP);
+    spine.quaternion.copy(_suP.invert().multiply(_suQ).multiply(_suW));  // 허리 전체를 세운다 (세계 기준 회전을 부모 기준으로 바꿔 넣는다)
+  };
   return {
     weights: w, hasSit: !!A.sit,
     update(dt, speed, sitting) {
@@ -3105,9 +3130,11 @@ function makeAnimator(model, clips, walkRef, runRef) {
         A.run.setEffectiveTimeScale(clamp(speed / runRef, 0.75, 1.4));
       }
       mixer.update(dt);
+      sitUpright(w.sit);
     },
   };
 }
+const _suA = new THREE.Vector3(), _suB = new THREE.Vector3(), _suUp = new THREE.Vector3(), _suQ = new THREE.Quaternion(), _suI = new THREE.Quaternion(), _suW = new THREE.Quaternion(), _suP = new THREE.Quaternion();
 
 const GRIP = { ax: 'z', ang: -1.25 };   // 오른손 손가락을 손바닥 쪽으로 마는 축과 각도
 const GRIP_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(GRIP.ax === 'x' ? 1 : 0, 0, GRIP.ax === 'z' ? 1 : 0), GRIP.ang);
@@ -6675,10 +6702,12 @@ function cafeLeave() {
     if (!cafe.inside) { fade(false); return; }
     const b = cafe.back || { x: START.x, z: START.z, h: START.heading };
     cafeClear();
-    owner.pos.set(b.x, 0, b.z); owner.heading = b.h; owner.speed = 0; owner.crouch = 0; owner.crouchWant = false;
-    dog.pos.set(b.x + Math.cos(b.h) * 0.9 + Math.sin(b.h) * 0.6, 0, b.z - Math.sin(b.h) * 0.9 + Math.cos(b.h) * 0.6); dog.heading = b.h; dog.sniffCool = 6; dog.tension = 0; dog.leashLen = CFG.leash;
+    // 동물병원에서 나올 때처럼: 문 앞으로 한 걸음 나와 서고, 카메라는 길 쪽에서 건물을 바라본다 (예전에는 카메라가 건물 벽 속에 들어갔다)
+    const fx = Math.sin(b.h), fz = Math.cos(b.h);
+    owner.pos.set(b.x + fx * 1.6, 0, b.z + fz * 1.6); owner.heading = b.h; owner.speed = 0; owner.crouch = 0; owner.crouchWant = false;
+    dog.pos.set(owner.pos.x + fz * 1.1, 0, owner.pos.z - fx * 1.1); dog.heading = b.h; dog.sniffCool = 6; dog.tension = 0; dog.leashLen = CFG.leash;
     collide(owner.pos, 0.35); collide(dog.pos, 0.22);
-    cam.yaw = b.h + Math.PI + 0.4; cam.pitch = 0.3;
+    cam.yaw = b.h; cam.pitch = 0.25;
     updateCamera(0, true);
     if (game.running) { if (CFG.presence) presenceSend(false); else presenceSend(true); }
     toast('다시 목줄을 하고 산책을 이어 갑니다.');
