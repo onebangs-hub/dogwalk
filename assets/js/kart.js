@@ -48,9 +48,11 @@ scene.add(sun, sun.target);
 
 /* ---------- 서킷: 한강 공원을 도는 닫힌 길 ---------- */
 const W = 14;                                          // 길 폭(m)
-const CTRL = [[0, 0], [140, 0], [205, 45], [210, 125], [160, 175], [80, 160], [40, 215], [-50, 245], [-140, 205], [-165, 115], [-110, 65], [-55, 95], [-25, 40]];
+// 구불구불 어려운 코스 (약 1.5km): 출발 뒤 시케인 → 넓은 오른쪽 → 머리핀(V) → S자 → 왼쪽 큰 고리 → 뾰족한 머리핀 → 마지막 직선
+const CTRL = [[0, 0], [100, 0], [150, 15], [158, 55], [125, 80], [145, 115], [200, 135], [240, 175], [230, 230], [185, 250], [150, 215], [125, 190], [95, 225], [55, 262],
+  [0, 255], [-30, 215], [5, 180], [-15, 140], [-70, 145], [-110, 185], [-165, 200], [-205, 165], [-195, 110], [-150, 110], [-135, 70], [-170, 40], [-120, 10], [-60, 15]];
 const curve = new THREE.CatmullRomCurve3(CTRL.map((p) => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
-const N = 900;
+const N = 1200;
 const P = curve.getSpacedPoints(N).slice(0, N);       // 같은 간격의 중심선 점
 const LEN = curve.getLength(), DS = LEN / N;
 const T = [], R = [];                                  // 앞 방향, 오른쪽 방향
@@ -508,7 +510,7 @@ function placeGrid() {
     const i = (N - 8 - Math.floor(n / 2) * 9) % N, side = n % 2 ? 3 : -3;
     k.idx = i; k.x = P[i].x + R[i].x * side; k.z = P[i].z + R[i].z * side;
     k.h = k.va = Math.atan2(T[i].x, T[i].z); k.v = 0; k.steer = k.steerVis = 0; k.drift = false; k.boost = 0; k.gauge = 0; k.bottles = 0;
-    k.lap = 0; k.cp = true; k.done = false; k.finish = 0; k.bestLap = 0; k.lapStart = 0; k.lane = side; k.padCool = 0; k.spin = 0;
+    k.lap = 0; k.cp = true; k.done = false; k.finish = 0; k.bestLap = 0; k.lapStart = 0; k.lane = side; k.padCool = 0; k.spin = 0; k.rub = 1;
     k.prog = -(N - i);
   });
   itemsReset();
@@ -569,7 +571,7 @@ function step(k, inp, dt) {
     if (k.y <= 0) { k.y = 0; k.vy = 0; if (k.isPlayer) sfx('bump'); }
     inp = { thr: 0, brk: 0, st: 0, drift: false, boost: inp.boost };
   }
-  let maxV = k.boost > 0 ? BOOSTV : MAXV;
+  let maxV = (k.boost > 0 ? BOOSTV : MAXV) * (k.isPlayer ? 1 : (k.rub || 1));      // 컴퓨터는 거리에 따라 조금 빠르거나 느리다
   const offroad = Math.abs(k.off) > W / 2 + 0.8;
   if (offroad && k.boost <= 0) maxV = OFFV;
   // 앞뒤 속도
@@ -629,11 +631,16 @@ function aiInput(k, dt) {
   const want = Math.atan2(tx - k.x, tz - k.z), diff = wrapA(want - k.h);
   const st = clamp(-diff * 2.6, -1, 1);
   const bend = turnAhead(k.idx, 40);
-  let vt = (MAXV - 2.6 + k.skill * 2.2) * (1 - 0.42 * clamp(bend / 1.3, 0, 1));
-  const gap = player.prog - k.prog;                                                   // 너무 벌어지면 조금 맞춘다
-  if (gap > 140) vt *= 1.07; else if (gap < -160) vt *= 0.9;
-  const boost = k.bottles > 0 && bend < 0.12 && Math.random() < 0.01;
-  if (bend > 0.9 && k.v > 16 && Math.random() < 0.02) k.bottles = Math.min(2, k.bottles + (k.skill > 0.5 ? 1 : 0));   // 굽은 길을 잘 돌면 부스터
+  // 비등비등하게: 나보다 뒤에 있으면 점점 빨라지고, 앞서 나가면 조금 늦춰 늘 가까이에서 다툰다 (거리는 중심선 점 수, 한 점 약 1.2m)
+  const gap = player.prog - k.prog;
+  const rub = gap > 0 ? 1 + clamp(gap / 90, 0, 1) * 0.2 : 1 - clamp(-gap / 110, 0, 1) * 0.14;
+  k.rub += ((rub || 1) - (k.rub || 1)) * Math.min(1, dt * 1.5);
+  const sharp = Math.max(bend, turnAhead(k.idx, 22) * 1.4);                           // 머리핀은 가까이서도 본다
+  let vt = (MAXV - 0.8 + k.skill * 1.2) * k.rub * (1 - 0.55 * clamp(sharp / 1.8, 0, 1));
+  if (player.boost > 0 && gap > -40 && gap < 60) vt *= 1.05;                          // 내가 부스터를 쓰면 가까운 카트도 힘을 낸다
+  k.gauge += (bend > 0.5 && k.v > 14 ? 0.11 : 0.012) * dt;                             // 굽은 길을 돌며 부스터 게이지를 모은다
+  if (k.gauge >= 1) { k.gauge = 0; k.bottles = Math.min(2, k.bottles + 1); }
+  const boost = k.bottles > 0 && bend < 0.15 && (gap > 15 || Math.random() < 0.004);
   return { thr: k.v < vt ? 1 : 0, brk: k.v > vt + 3 ? 0.5 : 0, st, drift: false, boost };
 }
 function collide() {
