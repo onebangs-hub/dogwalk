@@ -275,7 +275,7 @@ function itemsTick(dt) {
     for (const k of karts) {
       if ((k.x - b.x) ** 2 + (k.z - b.z) ** 2 < 2.2 * 2.2 && k.y < 1.5) {
         b.t = 3.5; b.g.visible = false;
-        if (!k.item && !k.rolling) { k.rolling = 0.8; k.itemNext = rollItem(k); if (k.isPlayer) sfx('ding'); }
+        if (!k.item && !k.rolling) { k.rolling = 0.8; k.itemNext = rollItem(k); if (k.isPlayer) sfx('pick'); }
         break;
       }
     }
@@ -785,6 +785,14 @@ function audioInit() {
     eng.sample = { src, sg }; g.gain.value = 0;
   }).catch(() => { });
   if (C.revSound) get(C.revSound).then((buf) => { eng.rev = buf; }).catch(() => { });
+  if (C.pickSound) get(C.pickSound).then((buf) => { eng.pick = buf; }).catch(() => { });
+  // 끽~ 소리: 올려 준 브레이크 소리의 이어지는 부분을 잘라 둔 것(kart_skid.mp3, 2.4초 되풀이). 못 받으면 만든 소리 그대로
+  if (C.skidSound) get(C.skidSound).then((buf) => {
+    const src = AC.createBufferSource(), sg = AC.createGain(); src.buffer = buf; src.loop = true;
+    src.loopStart = 0.25; src.loopEnd = Math.min(buf.duration, 2.65);
+    sg.gain.value = 0; src.connect(sg); sg.connect(out); src.start(0, 0.25);
+    eng.skidS = { src, sg };
+  }).catch(() => { });
   // 배경음악: 앞의 빈 곳을 건너뛰고 박자 길이(bgmLoop초)만큼 끊김 없이 되풀이한다
   if (C.bgm) get(C.bgm).then((buf) => {
     const ch = buf.getChannelData(0); let st = 0; while (st < ch.length && Math.abs(ch[st]) < 1e-3) st++;
@@ -798,6 +806,10 @@ function audioInit() {
 }
 function sfx(kind) {
   if (!AC || !soundOn) return;
+  if (kind === 'pick') {                                            // 선물꾸러미: 올려 준 소리, 없으면 띵
+    if (!eng.pick) return sfx('ding');
+    const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = eng.pick; g.gain.value = 1.8; s.connect(g); g.connect(eng.out); s.start(); return;
+  }
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(eng.out);
   if (kind === 'beep' || kind === 'go') { o.type = 'square'; o.frequency.value = kind === 'go' ? 880 : 440; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'go' ? 0.6 : 0.25)); o.start(t); o.stop(t + 0.7); }
   else if (kind === 'ding') { o.type = 'triangle'; o.frequency.setValueAtTime(990, t); o.frequency.setValueAtTime(1320, t + 0.08); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.start(t); o.stop(t + 0.4); }
@@ -831,8 +843,14 @@ function engineSound(dt) {
 function skidSound() {                                           // 미끄러지는 만큼 끽~
   const a = race.state === 'run' && !race.paused ? (player.skid || 0) : 0, t = AC.currentTime;
   eng.ng.gain.setTargetAtTime(0, t, 0.05);
-  eng.sqg.gain.setTargetAtTime(a > 0.08 ? 0.05 + a * 0.11 : 0, t, a > 0.08 ? 0.03 : 0.08);
-  const sp = clamp(Math.abs(player.v) / BOOSTV, 0, 1);
+  const sp = clamp(Math.abs(player.v) / BOOSTV, 0, 1), on = a > 0.08;
+  if (eng.skidS) {                                                  // 올려 준 소리가 있으면 그것만
+    eng.sqg.gain.setTargetAtTime(0, t, 0.05);
+    eng.skidS.sg.gain.setTargetAtTime(on ? 0.3 + a * 0.4 : 0, t, on ? 0.025 : 0.09);
+    eng.skidS.src.playbackRate.setTargetAtTime(0.92 + sp * 0.16, t, 0.1);
+    return;
+  }
+  eng.sqg.gain.setTargetAtTime(on ? 0.05 + a * 0.11 : 0, t, on ? 0.03 : 0.08);
   eng.sq1.detune.setTargetAtTime(sp * 300 - 150, t, 0.1); eng.sq2.detune.setTargetAtTime(sp * 300 - 150, t, 0.1);
 }
 

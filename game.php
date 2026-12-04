@@ -33,6 +33,8 @@ $cfg = array(
     'engineSound' => model_file_ok('assets/audio/kart_engine.mp3') ? asset('assets/audio/kart_engine.mp3') : '',   // 달리는 소리 (되풀이)
     'bgm' => model_file_ok('assets/audio/kart_bgm.mp3') ? asset('assets/audio/kart_bgm.mp3') : '',            // 배경음악 (마지막 끝맺음 전까지 20마디를 되풀이)
     'bgmLoop' => 36.94,
+    'skidSound' => model_file_ok('assets/audio/kart_skid.mp3') ? asset('assets/audio/kart_skid.mp3') : '',      // 끽~ 브레이크 소리 (되풀이 구간 0.25~2.65초)
+    'pickSound' => model_file_ok('assets/audio/kart_pick.mp3') ? asset('assets/audio/kart_pick.mp3') : '',      // 선물꾸러미 먹었을 때
     'revSound' => model_file_ok('assets/audio/kart_rev.mp3') ? asset('assets/audio/kart_rev.mp3') : '',         // 출발 소리
     'rivals' => $rivals, 'best' => $best, 'pts' => (int)setting('game_pts', '10'),
 );
