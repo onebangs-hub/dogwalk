@@ -18,7 +18,7 @@ $u = current_user();
 $gid = guest_id();
 $action = get('action', 'list');
 // 이 기기의 계정은 실제로 무언가를 할 때 만든다 (화면만 보고 간 방문은 계정을 만들지 않는다)
-if (!$u && is_post() && in_array($action, array('save', 'dog_name', 'prefs', 'presence', 'cafe_say', 'photo', 'shop_buy', 'shop_wear', 'gift_open', 'vet_ask', 'real_save'), true)) {
+if (!$u && is_post() && in_array($action, array('save', 'dog_name', 'prefs', 'presence', 'cafe_say', 'cafe_order', 'photo', 'shop_buy', 'shop_wear', 'gift_open', 'vet_ask', 'real_save'), true)) {
     $raw = json_decode(file_get_contents('php://input'), true);
     if ($action === 'save') { $make = is_array($raw) && isset($raw['duration']) && is_numeric($raw['duration']) && $raw['duration'] >= 30; }   // 30초 이상 걸은 산책만
     elseif ($action === 'presence') { $make = is_array($raw) && empty($raw['leave']); csrf_check(); }
@@ -178,21 +178,20 @@ if ($action === 'presence') {    // 같은 코스를 걷는(또는 같은 애견
     $dn = isset($in['nm']) && is_string($in['nm']) ? mb_substr(trim(preg_replace('/[\x00-\x1F<>]/u', '', $in['nm'])), 0, 12) : '';
     // 파라솔 의자(1~12): 먼저 앉은 사람이 임자. 같은 의자에 둘이 앉으려 하면 늦은 쪽은 앉지 못한다 (응답의 seat 가 0)
     $seat = $cafe ? num_in($in, 'seat', 0, 12) : 0; $seatAt = 0;
+    $mine = $cafe ? row('SELECT seat, seat_at FROM dw_presence WHERE user_id = ?', array($u['id'])) : null;
     if ($seat > 0) {
-        $mine = row('SELECT seat, seat_at FROM dw_presence WHERE user_id = ?', array($u['id']));
         $seatAt = $mine && (int)$mine['seat'] === $seat && (int)$mine['seat_at'] > 0 ? (int)$mine['seat_at'] : $t;
         $rival = row('SELECT user_id, seat_at FROM dw_presence WHERE course_id = ? AND cafe = 1 AND seat = ? AND user_id <> ? AND updated_at >= ? ORDER BY seat_at, user_id LIMIT 1', array($cid, $seat, $u['id'], $t - 20));
         if ($rival && ((int)$rival['seat_at'] < $seatAt || ((int)$rival['seat_at'] === $seatAt && (int)$rival['user_id'] < (int)$u['id']))) { $seat = 0; $seatAt = 0; }
     }
-    // 탁자에 놓인 주문 (앉아 있을 때만, 정해진 메뉴 코드만 최대 3개)
-    $food = array();
-    if ($seat > 0 && isset($in['food']) && is_string($in['food'])) {
-        foreach (explode(',', $in['food']) as $f) { if (in_array($f, array('coffee', 'latte', 'juice', 'smoothie', 'croissant', 'cake', 'dogcookie'), true) && count($food) < 3) { $food[] = $f; } }
-    }
-    q('REPLACE INTO dw_presence (user_id, course_id, x, z, h, dx, dz, dh, sit, cafe, pose, dog_name, seat, seat_at, food, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array($u['id'], $cid,
+    // 탁자에 놓인 주문(food)은 cafe_order 만 쓴다. 여기서는 같은 의자에 그대로 앉아 있으면 두고, 일어나거나 자리를 옮기면 치운다
+    // (food 를 seat 보다 먼저 고쳐야 바뀌기 전의 seat 와 견준다. 주문과 동시에 와도 주문이 지워지지 않게 한 문장으로 처리)
+    q('INSERT INTO dw_presence (user_id, course_id, x, z, h, dx, dz, dh, sit, cafe, pose, dog_name, seat, seat_at, food, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'\', ?)'
+        . ' ON DUPLICATE KEY UPDATE food = IF(VALUES(seat) > 0 AND seat = VALUES(seat), food, \'\'), course_id = VALUES(course_id), x = VALUES(x), z = VALUES(z), h = VALUES(h), dx = VALUES(dx), dz = VALUES(dz), dh = VALUES(dh),'
+        . ' sit = VALUES(sit), cafe = VALUES(cafe), pose = VALUES(pose), dog_name = VALUES(dog_name), seat = VALUES(seat), seat_at = VALUES(seat_at), updated_at = VALUES(updated_at)', array($u['id'], $cid,
         num_in($in, 'x', -2000, 2000, false), num_in($in, 'z', -2000, 2000, false), round(max(-10, min(10, isset($in['h']) && is_numeric($in['h']) ? $in['h'] + 0 : 0)), 2),
         num_in($in, 'dx', -2000, 2000, false), num_in($in, 'dz', -2000, 2000, false), round(max(-10, min(10, isset($in['dh']) && is_numeric($in['dh']) ? $in['dh'] + 0 : 0)), 2),
-        empty($in['sit']) ? 0 : 1, $cafe, num_in($in, 'pose', 0, 9), (string)$dn, $seat, $seatAt, implode(',', $food), $t));
+        empty($in['sit']) ? 0 : 1, $cafe, num_in($in, 'pose', 0, 9), (string)$dn, $seat, $seatAt, $t));
     if (mt_rand(1, 60) === 1) { q('DELETE FROM dw_presence WHERE updated_at < ?', array($t - 120)); }
     $others = array();
     $sql = 'SELECT p.*, us.nickname, us.role, us.dog_model_id, us.owner_model_id, us.dog_color, COALESCE(m.height, 0.4) dog_h FROM dw_presence p JOIN dw_users us ON us.id = p.user_id LEFT JOIN dw_models m ON m.id = us.dog_model_id AND m.kind = \'dog\''
@@ -334,6 +333,36 @@ if ($action === 'shop_buy' || $action === 'shop_wear') {      // 애견상점: �
     if ($slot === '') { json_out(array('ok' => false, 'msg' => '잘못된 요청입니다.'), 400); }
     q('UPDATE dw_users SET wear_' . $slot . ' = ? WHERE id = ?', array($id ? $id : null, $u['id']));
     json_out(array('ok' => true, 'slot' => $slot, 'id' => $id));
+}
+
+if ($action === 'cafe_order') {                              // 애견카페: 앉은 자리에서 메뉴를 포인트로 시킨다 (clear 면 탁자를 치운다)
+    if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
+    csrf_check();
+    session_write_close();
+    if (setting('cafe_on', '1') !== '1') { json_out(array('ok' => false, 'msg' => '지금은 카페를 열지 않았어요.'), 403); }
+    $in = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($in)) { json_out(array('ok' => false, 'msg' => '잘못된 요청입니다.'), 400); }
+    $seat = num_in($in, 'seat', 0, 12);
+    $p = row('SELECT seat, food FROM dw_presence WHERE user_id = ? AND cafe = 1', array($u['id']));
+    if ($p && (int)$p['seat'] !== $seat) { json_out(array('ok' => false, 'msg' => '의자에 앉은 뒤 주문해 주세요.'), 400); }
+    $food = $p && $p['food'] !== '' ? explode(',', $p['food']) : array();
+    if (!empty($in['clear'])) {
+        if ($p) { q('UPDATE dw_presence SET food = \'\' WHERE user_id = ?', array($u['id'])); }
+        json_out(array('ok' => true, 'food' => '', 'points' => (int)val('SELECT points FROM dw_users WHERE id = ?', array($u['id']))));
+    }
+    if ($seat < 1) { json_out(array('ok' => false, 'msg' => '의자에 앉은 뒤 주문해 주세요.'), 400); }
+    $menu = cafe_menu(); $id = isset($in['id']) && is_string($in['id']) ? $in['id'] : '';
+    if (!isset($menu[$id])) { json_out(array('ok' => false, 'msg' => '메뉴를 찾지 못했어요.'), 404); }
+    $m = $menu[$id];
+    if ($m['price'] > 0) {
+        $bal = add_points($u['id'], -$m['price'], 'cafe', $m['name']);
+        if ($bal === false) { json_out(array('ok' => false, 'msg' => '포인트가 모자라요. ' . $m['name'] . '은(는) ' . $m['price'] . 'P 예요.', 'points' => (int)val('SELECT points FROM dw_users WHERE id = ?', array($u['id'])))); }
+        if ($bal === null) { json_out(array('ok' => false, 'msg' => '잠시 뒤에 다시 시도해 주세요.'), 500); }
+    }
+    $food[] = $id; while (count($food) > 3) { array_shift($food); }
+    if ($p) { q('UPDATE dw_presence SET food = ? WHERE user_id = ?', array(implode(',', $food), $u['id'])); }
+    json_out(array('ok' => true, 'food' => implode(',', $food), 'price' => $m['price'], 'points' => (int)val('SELECT points FROM dw_users WHERE id = ?', array($u['id']))));
 }
 
 if ($action === 'gift_open') {                               // 산책길 선물 상자 열기 (회원만). 무엇이 나올지는 서버가 정한다: 주로 포인트, 가끔 상점의 옷·악세서리

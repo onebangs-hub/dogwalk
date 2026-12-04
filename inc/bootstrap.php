@@ -375,6 +375,16 @@ function require_admin()
 }
 
 /* ---------- 포인트 ---------- */
+/** 애견카페 메뉴: 코드 => 이름과 기본 값(포인트). 값은 관리자 > 애견카페에서 바꾼다 (cafe_price_코드, 0 이면 무료) */
+function cafe_menu()
+{
+    $base = array('coffee' => array('아메리카노', 20), 'latte' => array('카페라떼', 25), 'juice' => array('오렌지주스', 25), 'smoothie' => array('딸기스무디', 30),
+        'croissant' => array('크루아상', 20), 'cake' => array('조각케이크', 30), 'dogcookie' => array('강아지 간식', 15));
+    $out = array();
+    foreach ($base as $id => $m) { $out[$id] = array('id' => $id, 'name' => $m[0], 'price' => max(0, (int)setting('cafe_price_' . $id, (string)$m[1]))); }
+    return $out;
+}
+
 function add_points($uid, $amount, $type, $memo = '')
 {
     $amount = (int)$amount;
@@ -395,7 +405,7 @@ function point_types()
 {
     return array('signup' => '첫 방문 기념', 'walk' => '산책 보상', 'daily' => '오늘 첫 산책', 'streak' => '연속 산책 보너스',
         'buy' => '모델 구입', 'charge' => '포인트 충전', 'cancel' => '충전 취소', 'admin' => '관리자 지급·차감',
-        'vet' => 'AI 동물병원 상담', 'vet_back' => '상담 실패 돌려받음', 'gift' => '선물 상자');
+        'vet' => 'AI 동물병원 상담', 'vet_back' => '상담 실패 돌려받음', 'gift' => '선물 상자', 'cafe' => '애견카페 주문');
 }
 
 /* ---------- AI 동물병원 ---------- */

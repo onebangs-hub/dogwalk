@@ -6,6 +6,8 @@ if (is_post()) {
     if ($act === 'save') {
         save_settings_from_post(array('cafe_on' => array('bool'), 'cafe_chat' => array('bool'), 'cafe_dogs' => array('int', 0, 3), 'cafe_keep_days' => array('int', 1, 365),
             'cafe_name' => array('text', 14), 'cafe_badwords' => array('text', 1000)));
+        $pr = array(); foreach (cafe_menu() as $id => $m) { $pr['cafe_price_' . $id] = array('int', 0, 100000); }
+        save_settings_from_post($pr);
         if (setting('cafe_name', '') === '') { set_setting('cafe_name', '멍멍 애견카페'); }
         flash('애견카페 설정을 저장했습니다.');
     } elseif ($act === 'delete') {
@@ -44,6 +46,11 @@ admin_head('애견카페', 'cafe.php', '코스마다 길 중간에 애견카페�
       <label class="check"><input type="checkbox" name="cafe_chat" <?php echo $S['cafe_chat'] === '1' ? 'checked' : ''; ?>> 보호자 대화 사용 <small>회원만 쓸 수 있습니다</small></label>
     </div><div class="row">
       <label>금칙어 <small>쉼표나 줄바꿈으로 나눠 적으면 대화에서 별표로 가려집니다</small><textarea name="cafe_badwords" rows="2" maxlength="1000"><?php echo h($S['cafe_badwords']); ?></textarea></label>
+    </div>
+    <h3 style="margin:14px 0 4px;font-size:15px">카페 메뉴 값 (포인트)</h3>
+    <p class="muted" style="margin:0 0 8px">파라솔 의자에 앉은 보호자가 [주문]으로 시키면 이 포인트를 쓰고, 잠시 뒤 탁자에 놓입니다. 0 이면 무료입니다.</p>
+    <div class="row">
+      <?php foreach (cafe_menu() as $id => $m): ?><label><?php echo h($m['name']); ?><input type="number" name="cafe_price_<?php echo h($id); ?>" min="0" max="100000" value="<?php echo (int)$m['price']; ?>" style="min-width:90px"></label><?php endforeach; ?>
     </div>
     <div><button class="b pri">저장</button></div></form>
 </div>

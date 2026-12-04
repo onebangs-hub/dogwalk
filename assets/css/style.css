@@ -203,13 +203,14 @@ button { font-family: var(--font); cursor: pointer; color: var(--ink); }
 #hud > * { pointer-events: auto; }
 
 /* 기록 알약: 동그란 그림 + 숫자 */
-.hud-stats { position: absolute; left: 22px; top: 20px; display: flex; align-items: center; gap: 10px; }
+.hud-stats { position: absolute; left: 22px; top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: calc(50vw - 210px); }   /* 가운데 위 코스 이름과 겹칠 만큼 좁으면 포인트 칸이 아랫줄로 내려간다 */
 .hstat { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 7px; border-radius: var(--r-pill); background: var(--g-cream); border: var(--g-line); box-shadow: var(--g-drop); white-space: nowrap; }
 .hstat:nth-child(odd) { transform: rotate(-1.4deg); }
 .hstat:nth-child(even) { transform: rotate(1.1deg); }
 .hstat .ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--g-soft); border: 2px solid var(--g-ink); flex: none; }
 .hstat .ico svg { width: 17px; height: 17px; }
 .hstat-coin .ico { background: var(--g-gold); }
+.hstat-pts .ico { background: #ffd86b; font-style: normal; font-size: 16px; font-weight: 900; color: var(--g-ink); line-height: 1; }
 .hstat span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .hstat b { font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1; font-variant-numeric: tabular-nums; }
 
@@ -349,6 +350,8 @@ button { font-family: var(--font); cursor: pointer; color: var(--ink); }
 .cafe-menu .cm-item:hover, .cafe-menu .cm-item:focus-visible { background: rgba(27, 74, 42, .09); outline: none; }
 .cafe-menu .cm-item:active { transform: scale(.95); }
 .cafe-menu .cm-item img { width: 48px; height: 48px; object-fit: contain; }
+.cafe-menu .cm-item em { font-style: normal; font-size: 11px; font-weight: 800; color: #b26a00; }
+.cafe-menu .cm-item.short { opacity: .45; }
 .cafe-menu .cm-clear i { display: grid; place-items: center; width: 48px; height: 48px; font-style: normal; font-size: 20px; color: rgba(27, 74, 42, .55); }
 .cafe-menu .cm-clear span { color: rgba(27, 74, 42, .7); }
 #btnOrder[aria-expanded="true"] { background: var(--g-soft); }
@@ -785,7 +788,7 @@ td.empty { text-align: center; color: var(--slate); padding: 40px 0; font-weight
 @media (max-width: 767px), (max-height: 480px) {
   :root { --out: -1px 0 0 rgba(6, 30, 14, .96), 1px 0 0 rgba(6, 30, 14, .96), 0 -1px 0 rgba(6, 30, 14, .96), 0 1px 0 rgba(6, 30, 14, .96), 0 0 5px rgba(6, 30, 14, .85); }
   /* 기록: 간식 0  시간 00:00  거리 0 m */
-  .hud-stats { left: 9px; top: 7px; gap: 11px; }
+  .hud-stats { left: 9px; top: 7px; gap: 11px; max-width: none; flex-wrap: nowrap; }
   .hstat, .hstat:nth-child(n) { height: auto; padding: 0; gap: 3px; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none; color: #fff; text-shadow: var(--out); align-items: baseline; }
   .hstat .ico { display: none; }
   .hstat span { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 10.5px; font-weight: 700; opacity: .9; }

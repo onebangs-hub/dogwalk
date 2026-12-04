@@ -40,6 +40,7 @@ $js = array(
     'ambient'       => model_file_ok(setting('hangang_ambient')) ? asset(setting('hangang_ambient')) : '',     // 한강 코스 배경 소리 (다른 코스는 코스 설정에서)
     'dogBark'       => $dogM && !empty($dogM['bark_path']) && model_file_ok($dogM['bark_path']) ? $dogM['bark_path'] : '',
     'csrf'          => csrf_token(),
+    'points'        => $u ? (int)$u['points'] : 0,            // 왼쪽 위 내 포인트
     'presence'      => $u && setting('presence', '1') === '1',
     'look'          => setting('look', 'real') === 'cartoon' ? 'cartoon' : 'real',
     'outline'       => clampi(setting('outline', '1'), 0, 3),
@@ -97,7 +98,7 @@ if (setting('cafe_on', '1') === '1') {
         }
     }
     $js['cafe'] = array('name' => setting('cafe_name', '멍멍 애견카페'), 'chat' => $u && setting('cafe_chat', '1') === '1', 'dogs' => $cafeDogs,
-        'model' => asset('assets/models/cafe/cafe.glb'), 'yard' => asset('assets/models/cafe/yard.glb'));
+        'model' => asset('assets/models/cafe/cafe.glb'), 'yard' => asset('assets/models/cafe/yard.glb'), 'menu' => array_values(cafe_menu()));
 }
 $colors = dog_colors();
 $js['dogColors'] = array();
@@ -175,12 +176,13 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 
 <!-- 산책 중 화면 -->
 <div id="hud" class="hidden">
-  <!-- 왼쪽 위: 산책 기록 (간식, 시간, 거리, 걸음) -->
+  <!-- 왼쪽 위: 산책 기록 (간식, 시간, 거리, 걸음)과 내 포인트 -->
   <div class="hud-stats">
     <div class="hstat hstat-coin" title="간식"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8.6 8.6 15.4 15.4" fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/><circle cx="6" cy="9" r="2.6"/><circle cx="9" cy="6" r="2.6"/><circle cx="15" cy="18" r="2.6"/><circle cx="18" cy="15" r="2.6"/></svg></i><span>간식</span><b id="hudTreats">0</b></div>
     <div class="hstat" title="시간"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.1 2.1"/></svg></i><span>시간</span><b id="hudTime">00:00</b></div>
     <div class="hstat" title="거리"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.6-5.7 6.6-10.6a6.6 6.6 0 0 0-13.2 0C5.4 15.3 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.2"/></svg></i><span>거리</span><b id="hudDist">0 m</b></div>
     <div class="hstat opt" title="걸음"><i class="ico"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6.6" cy="10.4" r="2"/><circle cx="10.2" cy="6.6" r="2"/><circle cx="14.6" cy="6.6" r="2"/><circle cx="18" cy="10.4" r="2"/><path d="M12.3 11.6c-2.7 0-4.8 2.5-4.8 4.6 0 1.5 1.2 2.4 2.7 2.4.9 0 1.3-.4 2.1-.4s1.2.4 2.1.4c1.5 0 2.7-.9 2.7-2.4 0-2.1-2.1-4.6-4.8-4.6z"/></svg></i><span>걸음</span><b id="hudSteps">0</b></div>
+    <div class="hstat hstat-pts" title="내 포인트"><i class="ico">P</i><span>포인트</span><b id="hudPts"><?php echo nf($u ? (int)$u['points'] : 0); ?></b></div>
   </div>
 
   <!-- 가운데 위: 지금 걷는 곳 -->

@@ -3367,7 +3367,7 @@ function giftOpen(t) {
         toast('선물 상자에서 [' + j.name + ']이(가) 나왔어요! 상점에서 입혀 보세요.');
       } else {
         toast('선물 상자에서 ' + j.amount + 'P 가 나왔어요!');
-        if (typeof j.points === 'number') { if (VET) VET.points = j.points; if (SHOP) { SHOP.points = j.points; shop.points = j.points; } if (VET) vetPts(); }
+        if (typeof j.points === 'number') ptsSet(j.points);
       }
       if (j.left === 0) setTimeout(() => { giftsOff(); toast('오늘 선물 상자를 모두 열었어요. 내일 또 만나요!'); }, 3400);
     }).catch(() => { gifts.wait = false; toast('선물 상자를 열지 못했어요. 잠시 뒤 다시 걸어 보세요.'); });
@@ -4924,6 +4924,7 @@ function endWalk() {
     }),
   }).then((r) => r.json()).then((j) => {
     $('resSave').textContent = j && j.ok ? (j.msg || '산책 기록이 저장되었습니다.') : '기록 저장에 실패했습니다. ' + ((j && j.msg) || '');
+    if (j && j.ok && typeof j.balance === 'number') ptsSet(j.balance);
   }).catch(() => {
     $('resSave').textContent = '기록 저장에 실패했습니다. 잠시 뒤 다시 시도해 주세요.';
   });
@@ -5358,7 +5359,6 @@ function presenceSend(leave) {
     const F = dog.free, ps = F && dog.state === 'free' ? F.pose : dog.state === 'pet' ? 'rest' : null;
     body.cafe = 1; body.since = cafe.last; body.pose = dog.drinking ? 3 : ps === 'sniff' ? 2 : ps ? 1 : 0;
     body.seat = cafe.seat;                                    // 앉은 파라솔 의자 (0 = 서 있음)
-    if (cafe.seat && cafe.myFood.length) body.food = cafe.myFood.join(',');   // 탁자에 놓인 주문
   }
   fetch(CFG.api + '?action=presence', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body), keepalive: !!leave })
     .then((r) => r.json()).then((j) => {
@@ -5549,10 +5549,17 @@ function cafeUnsit(b, lost) {
 /* ---------- 카페 주문: 의자에 앉아 음료·빵을 시키면 잠시 뒤 내 앞 탁자에 놓인다 (무료, 한 자리에 3개까지, 넘치면 먼저 시킨 것부터 치운다).
    모델은 Blender 로 실제 크기(컵 지름 8cm 안팎)로 만들었고, 게임 속 사람·탁자에 맞게 FOOD_SCALE 배로 키워 놓는다.
    같은 카페의 다른 보호자에게도 presence(food) 로 보여 준다 ---------- */
-const CAFE_MENU = [
-  { id: 'coffee', name: '아메리카노' }, { id: 'latte', name: '카페라떼' }, { id: 'juice', name: '오렌지주스' }, { id: 'smoothie', name: '딸기스무디' },
-  { id: 'croissant', name: '크루아상' }, { id: 'cake', name: '조각케이크' }, { id: 'dogcookie', name: '강아지 간식' },
-];
+/* ---------- 내 포인트: 왼쪽 위에 보이고, 상점·동물병원·선물 상자·카페 주문·산책 저장 뒤에 같이 바뀐다 ---------- */
+const pts = { n: CFG.points | 0 };
+function ptsSet(n) {
+  pts.n = Math.max(0, n | 0);
+  const e = $('hudPts'); if (e) e.textContent = pts.n.toLocaleString();
+  if (VET) VET.points = pts.n;
+  if (SHOP) { SHOP.points = pts.n; shop.points = pts.n; }
+  if (VET && typeof vetPts === 'function') vetPts();
+  if (cafe.inside) cafeMenuPts();
+}
+const CAFE_MENU = (CFG.cafe && CFG.cafe.menu) || [];          // [{id, name, price}] 값은 관리자 > 애견카페에서 정한다 (0 = 무료)
 const FOOD_DIR = 'assets/models/cafe/food/', FOOD_MAX = 3, FOOD_SCALE = 1.5, FOOD_TOP = 0.768, FOOD_WAIT = 2600;
 const foodProto = {};
 cafe.food = new Map(); cafe.myFood = []; cafe.orders = 0;
@@ -5602,33 +5609,52 @@ function withIga(name) {                                       // 받침에 맞�
 function cafeMenuOpen(on) {
   const P = $('cafeMenu'); if (!P) return;
   if (on && !P.children.length) {
-    const h = document.createElement('div'); h.className = 'cm-head'; h.innerHTML = '<b>카페 메뉴</b><span>무료 · 탁자에 ' + FOOD_MAX + '개까지</span>'; P.appendChild(h);
+    const h = document.createElement('div'); h.className = 'cm-head'; h.innerHTML = '<b>카페 메뉴</b><span id="cmPts"></span>'; P.appendChild(h);
     const grid = document.createElement('div'); grid.className = 'cm-grid'; P.appendChild(grid);
     CAFE_MENU.forEach((m) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'cm-item';
       const im = document.createElement('img'); im.src = FOOD_DIR + m.id + '.png'; im.alt = ''; im.width = 48; im.height = 48;
       const s = document.createElement('span'); s.textContent = m.name;
-      b.append(im, s); b.addEventListener('click', () => cafeOrder(m)); grid.appendChild(b);
+      const pr = document.createElement('em'); pr.textContent = m.price > 0 ? m.price + 'P' : '무료';
+      b.dataset.price = m.price; b.append(im, s, pr); b.addEventListener('click', () => cafeOrder(m)); grid.appendChild(b);
     });
     const c = document.createElement('button'); c.type = 'button'; c.className = 'cm-item cm-clear'; c.innerHTML = '<i>✕</i><span>탁자 치우기</span>';
-    c.addEventListener('click', () => { cafeMenuOpen(false); if (!cafe.myFood.length) return; foodClearMine(); chatLine({ sys: 1, msg: '탁자를 치웠어요.' }); presenceSend(false); });
+    c.addEventListener('click', () => { cafeMenuOpen(false); if (!cafe.myFood.length) return; foodClearMine(); chatLine({ sys: 1, msg: '탁자를 치웠어요.' }); cafeApi({ clear: 1, seat: cafe.seat }); });
     grid.appendChild(c);
   }
+  if (on) cafeMenuPts();
   show('cafeMenu', !!on); $('btnOrder').setAttribute('aria-expanded', on ? 'true' : 'false');
 }
-function cafeOrder(m) {
-  if (!cafe.inside || !cafe.seat) return;
+function cafeMenuPts() {                                       // 메뉴 머리의 내 포인트, 모자라는 메뉴는 흐리게
+  const e = $('cmPts'); if (e) e.textContent = '내 포인트 ' + pts.n.toLocaleString() + 'P';
+  document.querySelectorAll('#cafeMenu .cm-item[data-price]').forEach((b) => b.classList.toggle('short', +b.dataset.price > pts.n));
+}
+function cafeApi(body) {
+  return fetch(CFG.api + '?action=cafe_order', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) })
+    .then((r) => r.json().catch(() => ({ ok: false }))).catch(() => ({ ok: false, msg: '연결이 끊어졌어요. 잠시 뒤 다시 시도해 주세요.' }));
+}
+/* 메뉴를 포인트로 시킨다. 포인트는 서버가 빼고, 탁자에 놓을 목록(food)도 서버가 정해 돌려준다 */
+function cafeOrder(m, again) {
+  if (!cafe.inside || !cafe.seat || cafe.ordering) return;
   cafeMenuOpen(false);
-  const seat = cafe.seat, n = cafe.orders;
-  chatLine({ sys: 1, msg: m.name + ' 주문했어요. 잠시만 기다려 주세요.' });
-  setTimeout(() => {
-    if (!cafe.inside || cafe.seat !== seat || cafe.orders !== n) return;   // 그사이 일어났거나 나갔다
-    cafe.myFood.push(m.id); while (cafe.myFood.length > FOOD_MAX) cafe.myFood.shift();
-    foodShow('me', seat, cafe.myFood.join(','));
-    chatLine({ sys: 1, msg: m.name + ' 나왔어요. 맛있게 드세요!' });
-    if (m.id === 'dogcookie') chatLine({ sys: 1, msg: withIga(game.name || '강아지') + ' 꼬리를 흔들어요.' });
-    presenceSend(false);
-  }, FOOD_WAIT);
+  if (m.price > pts.n) { chatLine({ sys: 1, msg: '포인트가 모자라요. ' + m.name + '은(는) ' + m.price + 'P 예요. (내 포인트 ' + pts.n.toLocaleString() + 'P)' }); return; }
+  const seat = cafe.seat, n = cafe.orders; cafe.ordering = true;
+  cafeApi({ id: m.id, seat }).then((j) => {
+    cafe.ordering = false;
+    if (typeof j.points === 'number') ptsSet(j.points);
+    if (!j.ok) {
+      if (!again && /의자에 앉은 뒤/.test(j.msg || '') && cafe.seat === seat) { presenceSend(false); setTimeout(() => cafeOrder(m, true), 1300); return; }   // 앉은 자리가 서버에 아직 안 갔다
+      chatLine({ sys: 1, msg: j.msg || '주문하지 못했어요.' }); return;
+    }
+    chatLine({ sys: 1, msg: m.name + ' 주문했어요' + (j.price > 0 ? ' (' + j.price + 'P)' : '') + '. 잠시만 기다려 주세요.' });
+    setTimeout(() => {
+      if (!cafe.inside || cafe.seat !== seat || cafe.orders !== n) return;   // 그사이 일어났거나 나갔다
+      cafe.myFood = String(j.food || '').split(',').filter(Boolean);
+      foodShow('me', seat, cafe.myFood.join(','));
+      chatLine({ sys: 1, msg: m.name + ' 나왔어요. 맛있게 드세요!' });
+      if (m.id === 'dogcookie') chatLine({ sys: 1, msg: withIga(game.name || '강아지') + ' 꼬리를 흔들어요.' });
+    }, FOOD_WAIT);
+  });
 }
 
 function cafeCollide(pos, radius, dogLike) {
@@ -6012,7 +6038,7 @@ function vetAsk(q) {
     .then((j) => {
       if (wait) wait.remove();
       vet.busy = false; vet.think = false; vetBusy(false);
-      if (typeof j.points === 'number') { VET.points = j.points; if (SHOP) { SHOP.points = j.points; shop.points = j.points; } vetPts(); }
+      if (typeof j.points === 'number') ptsSet(j.points);
       if (j.ok) vetSay('doc', j.answer, true); else vetSay('sys', j.msg || '답을 받지 못했어요.');
     });
 }
@@ -6214,7 +6240,7 @@ function shopBuy(id) {
   shopApi('shop_buy', { id: id }).then((r) => {
     if (!r.ok) { shopSay(r.j.msg || '사지 못했습니다.', true); return; }
     it.own = true;
-    shop.points = r.j.points | 0;
+    ptsSet(r.j.points | 0);
     if (it.kind === 'treat') { shopSay(it.name + '을(를) 샀습니다. 다음 산책부터 간식이 늘어납니다.'); }
     else { shopSay(it.name + '을(를) 샀습니다. [입히기] 를 눌러 보세요.'); }
     shopRender();
