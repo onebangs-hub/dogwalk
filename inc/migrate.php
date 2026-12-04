@@ -778,5 +778,14 @@ function dw_migrate($from)
             KEY ix_game (game, ms), KEY ix_user (user_id, game)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
+    if ($from < 58) {                                  // 강아지 음악방: 골라 둔 유튜브 영상
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_mroom (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            cat VARCHAR(20) NOT NULL, yt_id VARCHAR(11) NOT NULL, title VARCHAR(200) NOT NULL DEFAULT '', channel VARCHAR(120) NOT NULL DEFAULT '',
+            secs INT UNSIGNED NOT NULL DEFAULT 0, sort INT NOT NULL DEFAULT 0, is_active TINYINT(1) NOT NULL DEFAULT 1, plays INT UNSIGNED NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL,
+            UNIQUE KEY uq_cat_yt (cat, yt_id), KEY ix_cat (cat, is_active, sort)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
     set_setting('schema_ver', DW_SCHEMA);
 }

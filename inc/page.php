@@ -16,6 +16,7 @@ function page_head($title, $page = '')
 <title><?php echo h($title); ?> · <?php echo h(setting('site_title')); ?></title>
 <?php $seoPub = array('story' => array('story.php', '강아지와 산책하며 있었던 일을 쪽지로 붙이는 ' . setting('site_title') . '의 산책이야기 칠판. 다른 보호자들의 산책 이야기를 읽어 보세요.'),
     'arcade' => array('arcade.php', '강아지 산책 게임 도그워크의 게임장. 내 캐릭터와 강아지가 카트를 타고 한강 공원 서킷을 달리는 멍멍 카트를 웹브라우저에서 바로 즐겨 보세요.'),
+    'mroom' => array('mroom.php', '강아지가 좋아하는 음악을 골라 들려주는 도그워크 강아지 음악방. 혼자 있을 때·잠잘 때·클래식·신나는 산책 음악을 3D 방에서 함께 들어요.'),
     'goods' => array('goods.php', '우리 강아지 사진으로 만드는 맞춤 티셔츠·맨투맨·후드티·에코백. 디자이너와 시안을 주고받으며 원하는 스타일로 만들어 집까지 보내 드려요.'));
 $pub = isset($seoPub[$page]) && !get('id');
 echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] : '', $pub ? $seoPub[$page][0] : '', $pub); ?>
@@ -32,11 +33,7 @@ echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] 
     <button type="button" id="btnPushNav" class="linkbtn hidden js-push">알림 켜기</button>
     <a href="<?php echo h(url('index.php')); ?>">산책하기</a>
     <?php if ($u): ?>
-      <a href="<?php echo h(url('walk.php')); ?>">밖으로 산책</a>
-      <a href="<?php echo h(url('photos.php')); ?>">사진첩</a>
-      <?php if (setting('story_on', '1') === '1'): ?><a href="<?php echo h(url('story.php')); ?>"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
-      <?php if (setting('goods_on', '1') === '1'): ?><a href="<?php echo h(url('goods.php')); ?>"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>
-      <?php if (setting('arcade_on', '1') === '1'): ?><a href="<?php echo h(url('arcade.php')); ?>">게임장</a><?php endif; ?>
+      <?php echo feature_menu($u); ?>
       <a href="<?php echo h(url('mypage.php')); ?>"><?php echo h($u['nickname']); ?> · <b><?php echo nf($u['points']); ?>P</b></a>
       <?php if ($u['role'] === 'admin'): ?><a href="<?php echo h(url('admin/')); ?>">관리자</a>
       <form method="post" action="<?php echo h(url('logout.php')); ?>" class="inline"><?php echo csrf_field(); ?><button type="submit" class="linkbtn">관리자 나가기</button></form><?php endif; ?>
@@ -46,6 +43,77 @@ echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] 
 <main class="wrap">
 <?php if (get('pay') !== ''): ?><p class="flash"><?php echo h(mb_substr(get('pay'), 0, 60)); ?></p><?php endif; ?>
 <?php foreach (flash_take() as $f): ?><p class="flash <?php echo h($f[1]); ?>"><?php echo h($f[0]); ?></p><?php endforeach;
+}
+
+/**
+ * 머리글의 [기능 ▾] 큰 메뉴: 누르면 아래로 펼쳐지며 기능들이 나온다 (밖으로 산책 · 사진첩 · 산책이야기 · 맞춤 굿즈 · 게임장 · 음악방)
+ *   $cls: 단추에 붙일 class (메인 화면은 'navlink')
+ */
+function feature_menu_items()
+{
+    $ic = function ($d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>'; };
+    $it = array();
+    $it[] = array('walk.php', '밖으로 산책', '밖에서 걸은 길 · 거리 · 칼로리', $ic('<path d="M12 21s6.2-5.4 6.2-10.4a6.2 6.2 0 0 0-12.4 0C5.8 15.6 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.3"/>'));
+    $it[] = array('photos.php', '사진첩', '산책하며 찍은 사진', $ic('<path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/>'));
+    if (setting('story_on', '1') === '1') { $it[] = array('story.php', setting('story_name', '산책이야기'), '칠판에 붙이는 산책 쪽지', $ic('<path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/><path d="M8.5 9h7M8.5 12.5h4"/>')); }
+    if (setting('mroom_on', '1') === '1') { $it[] = array('mroom.php', setting('mroom_name', '강아지 음악방'), '강아지가 좋아하는 음악 듣기', $ic('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>')); }
+    if (setting('arcade_on', '1') === '1') { $it[] = array('arcade.php', '게임장', '멍멍 카트 · 순위표', $ic('<path d="M3 15h18l-2-5h-6l-2-3H7l-1 3H5z"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/>')); }
+    if (setting('goods_on', '1') === '1') { $it[] = array('goods.php', setting('goods_name', '맞춤 굿즈'), '내 강아지 사진으로 옷 · 가방', $ic('<path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/>')); }
+    return $it;
+}
+function feature_menu($u, $cls = 'linkbtn')
+{
+    if (!$u) { return ''; }
+    $cur = basename(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '');
+    $h = '<div class="fmenu" id="fmenu"><button type="button" class="fmenu-btn ' . h($cls) . '" aria-expanded="false" aria-controls="fmenuPanel">기능<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+        . '<div class="fmenu-panel" id="fmenuPanel"><div class="fmenu-grid">';
+    foreach (feature_menu_items() as $i => $it) {
+        $h .= '<a href="' . h(url($it[0])) . '" class="' . ($cur === $it[0] ? 'on' : '') . '" style="--d:' . ($i * 35) . 'ms"><i>' . $it[3] . '</i><span><b>' . h($it[1]) . '</b><small>' . h($it[2]) . '</small></span></a>';
+    }
+    $h .= '</div></div></div>';
+    static $once = false;
+    if (!$once) {
+        $once = true;
+        $h .= '<style>
+.fmenu { position: relative; display: inline-flex; }
+.fmenu-btn { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font: inherit; color: inherit; }
+.fmenu-btn svg { width: 16px; height: 16px; transition: transform .25s ease; }
+.fmenu.open .fmenu-btn svg { transform: rotate(180deg); }
+.fmenu-panel { position: absolute; top: calc(100% + 14px); right: -12px; width: 540px; max-width: calc(100vw - 24px); z-index: 60;
+  background: #fffdf8; border: 1px solid rgba(62,40,23,.14); border-radius: 22px; box-shadow: 0 18px 44px rgba(62,40,23,.18);
+  padding: 10px; transform-origin: top right; opacity: 0; visibility: hidden; transform: translateY(-10px) scaleY(.96);
+  clip-path: inset(0 0 100% 0 round 22px); transition: opacity .2s ease, transform .3s cubic-bezier(.2,.8,.2,1), clip-path .35s cubic-bezier(.2,.8,.2,1), visibility 0s linear .35s; }
+.fmenu.open .fmenu-panel { opacity: 1; visibility: visible; transform: none; clip-path: inset(0 0 0 0 round 22px); transition: opacity .2s ease, transform .3s cubic-bezier(.2,.8,.2,1), clip-path .35s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+.fmenu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.fmenu-grid a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; text-decoration: none !important; color: #3e2817;
+  opacity: 0; transform: translateY(-6px); transition: background .15s, opacity .25s ease var(--d), transform .3s ease var(--d); }
+.fmenu.open .fmenu-grid a { opacity: 1; transform: none; }
+.fmenu-grid a:hover, .fmenu-grid a.on { background: #fbefd9; }
+.fmenu-grid i { flex: none; width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: #ffe3ae; color: #3e2817; }
+.fmenu-grid i svg { width: 21px; height: 21px; }
+.fmenu-grid span { display: grid; gap: 1px; min-width: 0; text-align: left; }
+.fmenu-grid b { font-size: 15px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.fmenu-grid small { font-size: 12px; color: #8a7560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) {
+  .fmenu-panel { position: fixed; top: 74px; left: 12px; right: 12px; width: auto; max-width: none; transform-origin: top center; }
+  .fmenu-grid { grid-template-columns: 1fr; }
+}
+</style><script>
+(function () {
+  var m = document.getElementById("fmenu"); if (!m) return;
+  var b = m.querySelector(".fmenu-btn");
+  var p = m.querySelector(".fmenu-panel");
+  function set(on) {
+    if (on && window.innerWidth <= 600) p.style.top = Math.round(b.getBoundingClientRect().bottom + 10) + "px"; else if (on) p.style.top = "";   /* 좁은 화면: 단추 바로 아래로 */
+    m.classList.toggle("open", on); b.setAttribute("aria-expanded", on ? "true" : "false");
+  }
+  b.addEventListener("click", function (e) { e.stopPropagation(); set(!m.classList.contains("open")); });
+  document.addEventListener("click", function (e) { if (!m.contains(e.target)) set(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") set(false); });
+})();
+</script>';
+    }
+    return $h;
 }
 
 function company_block()

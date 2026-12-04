@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 57);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 58);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -133,6 +133,9 @@ function settings_defaults()
         // 맞춤 굿즈: 보호자가 올린 강아지 사진으로 옷·가방을 만들어 보낸다 (요청 → 대화·시안 → 결제 → 제작 → 발송)
         'goods_on' => '1', 'goods_name' => '맞춤 굿즈',
         'arcade_on' => '1', 'game_pts' => '10', 'game_pts_daily' => '3',
+        // 강아지 음악방: 관리자가 유튜브에서 골라 둔 영상을 강아지에게 들려준다 (inc/mroom.php)
+        'mroom_on' => '1', 'mroom_name' => '강아지 음악방', 'yt_api_key' => '',
+        'mroom_cats' => "alone|혼자 있을 때\nsleep|잠잘 때\nclassic|클래식\nwalk|신나는 산책",
         'goods_intro' => '우리 강아지 사진을 올려 주시면 디자이너가 원하는 스타일로 다듬어 티셔츠·맨투맨·에코백에 찍어 보내 드려요. 시안을 보며 몇 번이고 함께 고칠 수 있어요.',
         'goods_pay_info' => '', 'goods_ship_fee' => '3000', 'goods_free_ship' => '50000', 'goods_daily' => '5',
         'leash' => $c['leash'], 'treat_count' => $c['treat_count'],

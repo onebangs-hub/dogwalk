@@ -203,6 +203,9 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 <?php else: ?>
     <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
 <?php endif; ?>
+<?php if (setting('mroom_on', '1') === '1'): ?>
+    <button type="button" id="btnMroom" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><?php echo h(setting('mroom_name', '강아지 음악방')); ?></button>
+<?php endif; ?>
 <?php if ($js["shop"] !== null): ?>
     <div class="hud-pair">
       <button type="button" id="btnShopGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 4 3.4 6.9l2.1 3.6 2.2-1.3V20h8.6V9.2l2.2 1.3 2.1-3.6L15.8 4a3.9 3.9 0 0 1-7.6 0z"/></svg>상점</button>
@@ -370,11 +373,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <button type="button" id="btnHistory0">산책 기록</button>
       <span id="langSlot"></span>
       <?php if ($u): ?>
-      <a href="walk.php" class="navlink opt">밖으로 산책</a>
-      <a href="photos.php" class="navlink opt">사진첩</a>
-      <?php if (setting('story_on', '1') === '1'): ?><a href="story.php" class="navlink opt"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
-      <?php if (setting('goods_on', '1') === '1'): ?><a href="goods.php" class="navlink opt"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>
-      <?php if (setting('arcade_on', '1') === '1'): ?><a href="arcade.php" class="navlink arc">게임장</a><?php endif; ?>
+      <?php echo feature_menu($u, 'navlink'); ?>
       <a href="mypage.php" class="navlink me"><?php echo h($u['nickname']); ?> · <?php echo nf($u['points']); ?>P</a>
       <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a>
       <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">관리자 나가기</button></form><?php endif; ?>
@@ -579,6 +578,12 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
           <p>우리 강아지 사진을 올리면 디자이너와 시안을 주고받으며 티셔츠·맨투맨·에코백으로 만들어 집까지 보내 드립니다.</p>
         </article>
         <?php endif; ?>
+        <?php if (setting('mroom_on', '1') === '1'): ?>
+        <article class="feat">
+          <h3><a href="mroom.php" style="color:inherit"><?php echo h(setting('mroom_name', '강아지 음악방')); ?></a></h3>
+          <p>혼자 있을 때 · 잠잘 때 · 클래식 · 신나는 산책처럼 상황에 맞춰 골라 둔 음악을, 방석에 앉은 내 강아지와 함께 들어요.</p>
+        </article>
+        <?php endif; ?>
         <?php if (setting('arcade_on', '1') === '1'): ?>
         <article class="feat">
           <h3><a href="arcade.php" style="color:inherit">게임장 · 멍멍 카트</a></h3>
@@ -777,6 +782,25 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   function close() { L.classList.add('hidden'); b.blur(); }
   b.addEventListener('click', function () { if (!f.getAttribute('src')) f.src = 'goods.php'; L.classList.remove('hidden'); });
   document.getElementById('goodsClose').addEventListener('click', close);
+  L.addEventListener('click', function (e) { if (e.target === L) close(); });
+})();
+</script>
+<?php endif; ?>
+<?php if (setting('mroom_on', '1') === '1'): ?>
+<!-- 강아지 음악방: 산책을 끊지 않고 음악방(mroom.php)을 화면 위에 겹쳐 연다. 닫으면 음악도 멈춘다 (유튜브 플레이어는 보일 때만 튼다) -->
+<div id="mroomLayer" class="story-layer hidden">
+  <div class="story-box">
+    <div class="story-bar"><b><?php echo h(setting('mroom_name', '강아지 음악방')); ?></b><span><a href="mroom.php" target="_blank" rel="noopener" class="btn" style="text-decoration:none;color:inherit">새 창</a> <button type="button" id="mroomClose" class="btn">닫기</button></span></div>
+    <iframe id="mroomFrame" title="<?php echo h(setting('mroom_name', '강아지 음악방')); ?>" allow="autoplay; encrypted-media; picture-in-picture"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('btnMroom'), L = document.getElementById('mroomLayer'), f = document.getElementById('mroomFrame');
+  if (!b || !L) return;
+  function close() { L.classList.add('hidden'); f.removeAttribute('src'); f.src = 'about:blank'; b.blur(); }
+  b.addEventListener('click', function () { f.src = 'mroom.php?embed=1'; L.classList.remove('hidden'); });
+  document.getElementById('mroomClose').addEventListener('click', close);
   L.addEventListener('click', function (e) { if (e.target === L) close(); });
 })();
 </script>
