@@ -26,6 +26,7 @@ $pt = (int)setting('game_pts', '10'); $daily = (int)setting('game_pts_daily', '3
 
 page_head('게임장', 'arcade');
 ?>
+<script>if (window.top !== window.self) document.body.classList.add('in-frame');   /* 산책 화면 위에 겹쳐 열렸을 때는 머리글을 숨긴다 */</script>
 <style>
 .arc-hero { margin: 8px 0 18px; }
 .arc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }

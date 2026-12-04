@@ -933,7 +933,7 @@ function useBridgeModel(b, model, modelWidth) {
 }
 
 function buildWorld() {
-  if (cafe.on) cafe.site = { x: HAN_CAFE.x, z: HAN_CAFE.z, ry: Math.PI };       // 애견카페: 코스 가운데 잔디밭 (소품, 나무, 잔디 포기는 이 자리를 피한다)
+  // 애견카페·동물병원은 길가에 3D 건물을 두지 않는다. 화면 위 [애견카페] [동물병원] 단추로 들어가고, 나오면 들어간 그 자리에 선다
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const col = new THREE.Color();
   const yAxis = new THREE.Vector3(0, 1, 0);
@@ -1230,7 +1230,7 @@ function buildWorld() {
     shopBuild();
   }
   // 동물병원: 잔디밭 앞쪽, 상점·카페와 떨어진 곳
-  if (vet.on && !vet.site) {
+  if (false && vet.on && !vet.site) {                           // (예전: 한강 잔디밭의 동물병원 건물. 이제 단추로만 들어간다)
     let vx = -64;
     for (let k = 0; k < 30; k++) {
       if (!nearBridge(vx, 26) && Math.abs(vx - HAN_CAFE.x) > 28 && Math.abs(vx - START.x) > 20 && !(shop.site && Math.abs(vx - shop.site.x) < 26) &&
@@ -2021,9 +2021,9 @@ function buildPark(P) {
     (P.objects || []).filter((o) => +o.r >= 2.5).sort((u, v) => v.r - u.r).slice(0, 24).forEach((o) => warpZone({ x: +o.x || 0, z: +o.z || 0, r: +o.r + 1, e0: 0, e1: 6 }));
   }
   const themeBuild = P.theme === 'seoulforest' ? planSeoulForest(P, free, keep, onPath) : P.theme === 'haeundae' ? planHaeundae(P, free, keep) : P.theme === 'zoo' ? planZoo(P, free, keep) : P.theme === 'apt' ? planApt(P, free, keep) : null;
-  if (cafe.on) cafePlan(P, free, keep);                         // 애견카페 자리: 길 중간쯤의 길가
+  // 애견카페 건물은 두지 않는다 (단추로 들어간다)
   shopPlan(P, free, keep);                                      // 애견상점 자리: 카페와 떨어진 길가
-  vetPlan(P, free, keep);                                       // 동물병원 자리: 상점·카페와 떨어진 길가
+  // 동물병원 건물도 두지 않는다 (단추로 들어간다)
   // 샛길: 큰길에서 갈라져 나가는 좁은 길. 끝에는 작은 쉼터(둥근 마당)가 있기도 하다
   (function planSpurs() {
     const srand = seeded(31771), N = clamp(Math.round((W + D) / 62), 2, 8);
@@ -6404,7 +6404,7 @@ function docTick() {
 (() => {
   const c = document.getElementById('btnCafeIn'), v = document.getElementById('btnVetIn');
   if (c) c.addEventListener('click', () => { if (game.running && !cafe.inside && !shop.open && !vet.open) cafeEnter(); });
-  if (v) v.addEventListener('click', () => { if (game.running && !cafe.inside && !shop.open && !vet.open && vet.site) vetEnter(); });
+  if (v) v.addEventListener('click', () => { if (game.running && !cafe.inside && !shop.open && !vet.open) vetEnter(); });
 })();
 const SHOP_TABS = {
   point: [['all', '모두'], ['body', '옷'], ['head', '모자'], ['acc', '악세서리'], ['treat', '간식']],
@@ -7032,13 +7032,13 @@ if (cafe.on) {
 /* ---------- 들어가기, 나가기 ---------- */
 function fade(on) { $('fade').classList.toggle('on', on); return new Promise((res) => setTimeout(res, on ? 360 : 40)); }
 function cafeEnter() {
-  if (!cafe.on || cafe.busy || cafe.inside || !cafe.site || !game.running) return;
+  if (!cafe.on || cafe.busy || cafe.inside || !game.running) return;
   cafe.busy = true; actMenu(false);
   fade(true).then(() => Promise.race([cafeBuild(), new Promise((res) => setTimeout(res, 9000))])).then(() => {
     cafe.busy = false;
     if (!game.running) { fade(false); return; }
-    const s = cafe.site;
-    cafe.back = { x: s.doorX, z: s.doorZ, h: s.ry };
+    cafe.back = { x: owner.pos.x, z: owner.pos.z, h: owner.heading, yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist,   // 나오면 들어간 그 자리로
+      dx: dog.pos.x, dz: dog.pos.z, dh: dog.heading };
     if (owner.sitting) standUp();
     if (game.auto) { game.auto = false; $('btnAuto').classList.remove('on'); $('btnAutoPad').classList.remove('on'); $('btnAuto').textContent = '자동 걷기'; }
     if (ball.active) { ball.active = false; ball.held = false; ball.mesh.visible = false; }
@@ -7086,12 +7086,14 @@ function cafeLeave() {
     if (!cafe.inside) { fade(false); return; }
     const b = cafe.back || { x: START.x, z: START.z, h: START.heading };
     cafeClear();
-    // 동물병원에서 나올 때처럼: 문 앞으로 한 걸음 나와 서고, 카메라는 길 쪽에서 건물을 바라본다 (예전에는 카메라가 건물 벽 속에 들어갔다)
+    // 들어가기 전에 서 있던 그 자리, 그 방향으로 돌아온다 (강아지도 옆자리, 카메라도 그대로)
     const fx = Math.sin(b.h), fz = Math.cos(b.h);
-    owner.pos.set(b.x + fx * 1.6, 0, b.z + fz * 1.6); owner.heading = b.h; owner.speed = 0; owner.crouch = 0; owner.crouchWant = false;
-    dog.pos.set(owner.pos.x + fz * 1.1, 0, owner.pos.z - fx * 1.1); dog.heading = b.h; dog.sniffCool = 6; dog.tension = 0; dog.leashLen = CFG.leash;
+    owner.pos.set(b.x, 0, b.z); owner.heading = b.h; owner.speed = 0; owner.crouch = 0; owner.crouchWant = false;
+    if (b.dx !== undefined && Math.hypot(b.dx - b.x, b.dz - b.z) < CFG.leash + 0.5) { dog.pos.set(b.dx, 0, b.dz); dog.heading = b.dh; }
+    else { dog.pos.set(owner.pos.x + fz * 1.1, 0, owner.pos.z - fx * 1.1); dog.heading = b.h; }
+    dog.sniffCool = 6; dog.tension = 0; dog.leashLen = CFG.leash;
     collide(owner.pos, 0.35); collide(dog.pos, 0.22);
-    cam.yaw = b.h; cam.pitch = 0.25;
+    if (b.yaw !== undefined) { cam.yaw = b.yaw; cam.pitch = b.pitch; cam.dist = b.dist; } else { cam.yaw = b.h; cam.pitch = 0.25; }
     updateCamera(0, true);
     if (game.running) { if (CFG.presence) presenceSend(false); else presenceSend(true); }
     toast('다시 목줄을 하고 산책을 이어 갑니다.');

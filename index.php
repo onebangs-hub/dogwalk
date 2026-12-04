@@ -194,43 +194,50 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   <!-- 오른쪽 위: 메뉴 -->
   <div class="hud-btns">
     <button type="button" id="btnEnd" class="hbtn hbtn-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg><span class="lb">산책 끝내기</span><span class="lb2">한 번 더 누르면 끝나요</span></button>
-    <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
-<?php if ($u && setting('story_on', '1') === '1'): ?>
-    <div class="hud-pair">
-      <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
-      <button type="button" id="btnStory" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/><path d="M8.5 9h7M8.5 12.5h4"/></svg><?php echo h(setting('story_name', '산책이야기')); ?></button>
-    </div>
-<?php else: ?>
     <button type="button" id="btnShot" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg>사진</button>
+    <button type="button" id="btnMore" class="hbtn hud-morebtn" aria-expanded="false" aria-controls="hudMore"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>메뉴</span></button>
+    <!-- [메뉴] 를 누르면 펼쳐지는 칸 (화면을 세로로 길게 차지하지 않게 묶었다) -->
+    <div class="hud-more" id="hudMore">
+<?php if ($u && setting('story_on', '1') === '1'): ?>
+      <button type="button" id="btnStory" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/><path d="M8.5 9h7M8.5 12.5h4"/></svg><?php echo h(setting('story_name', '산책이야기')); ?></button>
 <?php endif; ?>
 <?php if (setting('mroom_on', '1') === '1'): ?>
-    <button type="button" id="btnMroom" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><?php echo h(setting('mroom_name', '강아지 음악방')); ?></button>
+      <button type="button" id="btnMroom" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><?php echo h(setting('mroom_name', '강아지 음악방')); ?></button>
+<?php endif; ?>
+<?php if (setting('arcade_on', '1') === '1'): ?>
+      <button type="button" id="btnArcade" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18l-2-5h-6l-2-3H7l-1 3H5z"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg>게임장</button>
 <?php endif; ?>
 <?php if ($js["shop"] !== null): ?>
-    <div class="hud-pair">
       <button type="button" id="btnShopGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 4 3.4 6.9l2.1 3.6 2.2-1.3V20h8.6V9.2l2.2 1.3 2.1-3.6L15.8 4a3.9 3.9 0 0 1-7.6 0z"/></svg>상점</button>
+<?php endif; ?>
 <?php if (setting('goods_on', '1') === '1'): ?>
       <button type="button" id="btnGoods" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/><path d="M10 13.5c.6-.9 1.4-.9 2 0 .6-.9 1.4-.9 2 0 0 1.3-2 2.4-2 2.4s-2-1.1-2-2.4z"/></svg><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></button>
 <?php endif; ?>
+<?php if ($js["shop"] !== null): ?>
       <button type="button" id="btnMallGo" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h16l-1.3 11H5.3z"/><path d="M8.6 8.5V6.4a3.4 3.4 0 0 1 6.8 0v2.1"/></svg>쇼핑몰</button>
-    </div>
-<?php elseif (setting('goods_on', '1') === '1'): ?>
-    <button type="button" id="btnGoods" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5 3.5 6.5l2 4 2-1V20h9V9.5l2 1 2-4L16 3.5c-.6 1.6-2.1 2.6-4 2.6s-3.4-1-4-2.6z"/><path d="M10 13.5c.6-.9 1.4-.9 2 0 .6-.9 1.4-.9 2 0 0 1.3-2 2.4-2 2.4s-2-1.1-2-2.4z"/></svg><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></button>
 <?php endif; ?>
-<?php if ($js['cafe'] !== null || $js['vet'] !== null): ?>
-    <div class="hud-pair hud-go">
 <?php if ($js['cafe'] !== null): ?>
-      <button type="button" id="btnCafeIn" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.6a2.4 2.4 0 0 1 0 4.8H15.6"/><path d="M8 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/></svg>애견카페</button>
+      <button type="button" id="btnCafeIn" class="hbtn hud-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.6a2.4 2.4 0 0 1 0 4.8H15.6"/><path d="M8 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/></svg>애견카페</button>
 <?php endif; ?>
 <?php if ($js['vet'] !== null): ?>
-      <button type="button" id="btnVetIn" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>동물병원</button>
+      <button type="button" id="btnVetIn" class="hbtn hud-go"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>동물병원</button>
 <?php endif; ?>
+      <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
     </div>
-<?php endif; ?>
     <button type="button" id="btnMap" class="hbtn hud-mapbtn" aria-pressed="false">지도</button>
     <select id="soundSel" class="hud-sound" aria-label="소리 고르기"></select>
   </div>
 
+  <script>
+  (function () {                                               /* [메뉴] 펼치기 · 접기: 안의 단추를 누르거나 바깥을 누르면 접힌다 */
+    var hud = document.getElementById('hud'), b = document.getElementById('btnMore'), m = document.getElementById('hudMore');
+    if (!b || !m) return;
+    function set(on) { hud.classList.toggle('more-on', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+    b.addEventListener('click', function (e) { e.stopPropagation(); set(!hud.classList.contains('more-on')); b.blur(); });
+    m.addEventListener('click', function (e) { if (e.target.closest('button')) setTimeout(function () { set(false); }, 0); });
+    document.addEventListener('pointerdown', function (e) { if (hud.classList.contains('more-on') && !m.contains(e.target) && !b.contains(e.target)) set(false); });
+  })();
+  </script>
   <!-- 왼쪽: 자동 걷기 -->
   <button type="button" id="btnAuto" class="hbtn hud-auto" data-key="Q">자동 걷기</button>
 
@@ -700,7 +707,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <li><b>공 던지기</b><span>Space를 누르면 줄이 길어지고 강아지가 공을 물어 옵니다. 돌아오면 앉아서 받습니다.</span></li>
       <li><b>개인기</b><span>앉아, 손, 점프, 돌아. 아래쪽 [행동] 버튼을 누르면 나오는 메뉴에서 고르거나 숫자 1~4를 누르면 강아지가 보호자 앞으로 와서 합니다.</span></li>
       <li><b>물 주기</b><span>걷다 보면 수분이 줄어듭니다. [행동] 메뉴의 물 주기 또는 숫자 5를 누르면 보호자가 물그릇을 내밀고 강아지가 다가와 마십니다. 수분이 차고 체력도 조금 돌아옵니다.</span></li>
-      <?php if (setting('cafe_on', '1') === '1'): ?><li><b>애견카페</b><span>코스 중간에 있는 카페 문 앞에서 [행동]을 누르면 들어갑니다. 안에서는 목줄을 풀어 강아지가 마음껏 뛰어놀고 급수대에서 스스로 물을 마십니다. 파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있고(Enter), [카페 나가기]를 누르면 산책길로 돌아옵니다.</span></li><?php endif; ?>
+      <?php if (setting('cafe_on', '1') === '1'): ?><li><b>애견카페</b><span>오른쪽 위 [메뉴] &gt; [애견카페]를 누르면 바로 들어갑니다. 안에서는 목줄을 풀어 강아지가 마음껏 뛰어놀고 급수대에서 스스로 물을 마십니다. 파라솔 의자에 앉으면 같은 탁자의 보호자와 대화할 수 있고(Enter), [카페 나가기]를 누르면 들어갔던 그 자리로 돌아옵니다.</span></li><?php endif; ?>
       <li><b>행동 (E)</b><span>배변 치우기, 강아지 쓰다듬기. 벤치는 의자 위에 뜨는 [쉬기]를 누르면 앉고, 일어날 때는 [행동]입니다.</span></li>
       <li><b>사진 (P)</b><span>오른쪽 위 [사진]을 누르면 지금 화면을 담습니다. 조작 버튼은 빠지고 아래에 이름과 코스, 걸은 거리, 날짜가 붙습니다. [사진 저장]으로 내려받으세요.</span></li>
       <li><b>체력</b><span>체력이 떨어지면 강아지가 느려집니다. 벤치에 앉아 쉬면 회복됩니다.</span></li>
@@ -782,6 +789,25 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   function close() { L.classList.add('hidden'); b.blur(); }
   b.addEventListener('click', function () { if (!f.getAttribute('src')) f.src = 'goods.php'; L.classList.remove('hidden'); });
   document.getElementById('goodsClose').addEventListener('click', close);
+  L.addEventListener('click', function (e) { if (e.target === L) close(); });
+})();
+</script>
+<?php endif; ?>
+<?php if (setting('arcade_on', '1') === '1'): ?>
+<!-- 게임장: 산책을 끊지 않고 게임장(arcade.php)을 화면 위에 겹쳐 연다. 닫으면 게임도 멈춘다 -->
+<div id="arcadeLayer" class="story-layer hidden">
+  <div class="story-box">
+    <div class="story-bar"><b>게임장</b><span><a href="arcade.php" target="_blank" rel="noopener" class="btn" style="text-decoration:none;color:inherit">새 창</a> <button type="button" id="arcadeClose" class="btn">닫기</button></span></div>
+    <iframe id="arcadeFrame" title="게임장" allow="autoplay; fullscreen"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('btnArcade'), L = document.getElementById('arcadeLayer'), f = document.getElementById('arcadeFrame');
+  if (!b || !L) return;
+  function close() { L.classList.add('hidden'); f.src = 'about:blank'; b.blur(); }
+  b.addEventListener('click', function () { f.src = 'arcade.php?embed=1'; L.classList.remove('hidden'); });
+  document.getElementById('arcadeClose').addEventListener('click', close);
   L.addEventListener('click', function (e) { if (e.target === L) close(); });
 })();
 </script>
