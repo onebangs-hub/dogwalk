@@ -1275,13 +1275,13 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
 .home-feats span { font-size: 13px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 @media (max-width: 600px) {
   .stage.member .logo-big { width: min(120px, 32vw); }
-  .home-feats { grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 14px; }
+  .home-feats { grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 14px; }
   .home-feats a { border-radius: 14px; gap: 4px; padding: 4px 2px; }
   .home-feats i { width: 34px; height: 34px; border-radius: 11px; } .home-feats i svg { width: 19px; height: 19px; }
   .home-feats span { font-size: 10.5px; letter-spacing: -.05em; }
 }
-@media (min-width: 768px) {   /* 넓은 화면: 열 개를 한 줄로 */
-  .home-feats { grid-template-columns: repeat(10, 64px); gap: 6px; }
+@media (min-width: 768px) {   /* 넓은 화면: 한 줄로 */
+  .home-feats { grid-template-columns: repeat(11, 57px); gap: 5px; }
   .home-feats a { border-radius: 16px; gap: 4px; padding: 4px 2px; }
   .home-feats i { width: 32px; height: 32px; border-radius: 10px; } .home-feats i svg { width: 18px; height: 18px; }
   .home-feats span { font-size: 10.5px; letter-spacing: -.06em; }

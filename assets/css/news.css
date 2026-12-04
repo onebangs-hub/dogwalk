@@ -1,0 +1,59 @@
+/* 도그워크 - 애견신문 (news.php): 신문 지면처럼 */
+.np { --paper: #f6f0e2; --ink2: #1d1a16; --rule: #2b2620; --mute: #6d6354; --serif: 'Noto Serif KR', 'Nanum Myeongjo', 'Batang', serif;
+  background: var(--paper); color: var(--ink2); border-radius: 6px; padding: 28px 34px 26px; box-shadow: 0 1px 0 #d9cfb8, 0 18px 40px rgba(60, 45, 20, .12);
+  background-image: radial-gradient(rgba(120, 95, 50, .05) 1px, transparent 1px); background-size: 4px 4px; }
+.np a { color: inherit; text-decoration: none; }
+.np a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 제호 */
+.np-mast { text-align: center; border-bottom: 5px double var(--rule); padding-bottom: 10px; }
+.np-top { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--mute); border-bottom: 1px solid var(--rule); padding-bottom: 6px; letter-spacing: .02em; }
+.np-title { margin: 10px 0 2px; font-family: var(--serif); font-weight: 900; font-size: clamp(44px, 8vw, 78px); line-height: 1; letter-spacing: -.02em; }
+.np-sub { font-family: var(--serif); font-size: 13px; letter-spacing: .28em; color: var(--mute); }
+
+/* 호 고르기 */
+.np-nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.np-nav a:first-child { justify-self: start; } .np-nav a:last-child, .np-nav span:last-child { justify-self: end; }
+.np-nav form { margin: 0; }
+.np-nav select { font: inherit; font-family: var(--serif); font-weight: 700; background: transparent; border: 1px solid var(--rule); border-radius: 4px; padding: 5px 10px; color: var(--ink2); }
+
+/* 1면 머리기사 */
+.np-lead { padding: 22px 0 20px; border-bottom: 2px solid var(--rule); text-align: center; }
+.np-kicker { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .12em; background: var(--ink2); color: var(--paper); padding: 3px 10px; margin-bottom: 10px; }
+.np-lead h2 { margin: 0 auto; max-width: 860px; font-family: var(--serif); font-weight: 900; font-size: clamp(26px, 4.2vw, 42px); line-height: 1.22; letter-spacing: -.03em; }
+.np-lead p { margin: 12px auto 8px; max-width: 760px; font-family: var(--serif); font-size: 17px; line-height: 1.75; color: #34302a; }
+.np-by { font-size: 12.5px; color: var(--mute); }
+.np-by a { color: #7a2e12; font-weight: 700; }
+
+/* 면: 세 단 */
+.np-cols { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); }
+.np-sec { padding: 16px 16px 18px; border-bottom: 1px solid var(--rule); border-left: 1px solid var(--rule); }
+.np-sec:first-child { border-left: 0; padding-left: 0; }
+.np-sec:last-child { padding-right: 0; }
+.np-sec h3 { margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; font-family: var(--serif); font-weight: 900; font-size: 18px; border-bottom: 3px solid var(--ink2); padding-bottom: 4px; }
+.np-sec h3 small { font-family: inherit; font-size: 11px; font-weight: 500; color: var(--mute); }
+.np-item { padding: 10px 0; border-top: 1px dotted #9c917c; }
+.np-item:first-of-type { border-top: 0; padding-top: 0; }
+.np-item h4 { margin: 0 0 5px; font-family: var(--serif); font-weight: 700; font-size: 15.5px; line-height: 1.4; letter-spacing: -.02em; }
+.np-item.top h4 { font-size: 19px; font-weight: 900; }
+.np-item p { margin: 0 0 5px; font-family: var(--serif); font-size: 13.5px; line-height: 1.65; color: #3a352d; text-align: justify; }
+.np-empty { padding: 60px 10px; text-align: center; font-family: var(--serif); }
+.np-empty b { font-size: 22px; } .np-empty p { color: var(--mute); }
+.np-foot { margin-top: 14px; padding-top: 8px; border-top: 5px double var(--rule); font-size: 12px; color: var(--mute); text-align: center; line-height: 1.6; }
+
+@media (max-width: 900px) {
+  .np-cols { grid-template-columns: 1fr 1fr; }
+  .np-sec:nth-child(n) { border-left: 0; padding-left: 0; padding-right: 0; }
+  .np-sec:nth-child(2n) { border-left: 1px solid var(--rule); padding-left: 16px; }
+  .np-sec:nth-child(2n + 1) { padding-right: 16px; }
+}
+@media (max-width: 600px) {
+  .np { padding: 16px 14px 18px; }
+  .np-top span:last-child { display: none; }
+  .np-sub { letter-spacing: .08em; font-size: 11.5px; }
+  .np-cols { grid-template-columns: 1fr; }
+  .np-sec:nth-child(n) { border-left: 0; padding: 14px 0; }
+  .np-lead p { font-size: 15.5px; text-align: left; }
+  .np-nav { font-size: 12.5px; }
+  .np-nav select { padding: 4px 6px; font-size: 12.5px; }
+}

@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 58);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 59);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -135,6 +135,9 @@ function settings_defaults()
         'arcade_on' => '1', 'game_pts' => '10', 'game_pts_daily' => '3',
         // 강아지 음악방: 관리자가 유튜브에서 골라 둔 영상을 강아지에게 들려준다 (inc/mroom.php)
         'mroom_on' => '1', 'mroom_name' => '강아지 음악방', 'yt_api_key' => '',
+        // 애견신문: 네이버 뉴스 검색 API 로 하루 한 호 (inc/news.php)
+        'news_on' => '1', 'news_name' => '애견신문', 'news_id' => '', 'news_secret' => '', 'news_start' => '2026-12-01', 'news_per_sec' => '10',
+        'news_sections' => "반려견 소식|반려견,강아지\n건강 · 의료|반려견 건강,동물병원\n정책 · 생활|반려동물 정책,반려동물 보험\n산책 · 여행|반려견 동반,애견 동반 여행",
         'mroom_cats' => "alone|혼자 있을 때\nsleep|잠잘 때\nclassic|클래식\nwalk|신나는 산책",
         'goods_intro' => '우리 강아지 사진을 올려 주시면 디자이너가 원하는 스타일로 다듬어 티셔츠·맨투맨·에코백에 찍어 보내 드려요. 시안을 보며 몇 번이고 함께 고칠 수 있어요.',
         'goods_pay_info' => '', 'goods_ship_fee' => '3000', 'goods_free_ship' => '50000', 'goods_daily' => '5',
@@ -740,6 +743,7 @@ function maybe_cron()
     set_setting('last_cron', time());
     require_once DW_ROOT . '/inc/notify.php';
     try { run_scheduled(); } catch (Exception $e) { }
+    try { require_once DW_ROOT . '/inc/news.php'; news_auto(); } catch (Exception $e) { }      // 애견신문: 오늘 호 새 소식 더하기
 }
 
 function pay_sig($order) { return substr(hash_hmac('sha256', $order, setting('cron_key') . '|pay'), 0, 32); }

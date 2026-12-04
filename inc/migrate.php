@@ -787,5 +787,14 @@ function dw_migrate($from)
             UNIQUE KEY uq_cat_yt (cat, yt_id), KEY ix_cat (cat, is_active, sort)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
+    if ($from < 59) {                                  // 애견신문: 하루 한 호, 네이버 뉴스에서 모은 기사
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_news (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            day DATE NOT NULL, section VARCHAR(30) NOT NULL DEFAULT '', title VARCHAR(200) NOT NULL, descr VARCHAR(400) NOT NULL DEFAULT '',
+            link VARCHAR(500) NOT NULL, nlink VARCHAR(500) NOT NULL DEFAULT '', press VARCHAR(40) NOT NULL DEFAULT '',
+            pub_at DATETIME NOT NULL, sort INT NOT NULL DEFAULT 0, pick TINYINT(1) NOT NULL DEFAULT 0, hidden TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NOT NULL,
+            KEY ix_day (day, hidden, pub_at), KEY ix_link (link(190))
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
     set_setting('schema_ver', DW_SCHEMA);
 }

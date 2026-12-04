@@ -16,6 +16,7 @@ function page_head($title, $page = '')
 <title><?php echo h($title); ?> · <?php echo h(setting('site_title')); ?></title>
 <?php $seoPub = array('story' => array('story.php', '강아지와 산책하며 있었던 일을 쪽지로 붙이는 ' . setting('site_title') . '의 산책이야기 칠판. 다른 보호자들의 산책 이야기를 읽어 보세요.'),
     'arcade' => array('arcade.php', '강아지 산책 게임 도그워크의 게임장. 내 캐릭터와 강아지가 카트를 타고 한강 공원 서킷을 달리는 멍멍 카트를 웹브라우저에서 바로 즐겨 보세요.'),
+    'news' => array('news.php', '도그워크 애견신문: 매일 한 호씩 모아 보는 반려견·강아지 뉴스. 건강·의료, 정책·생활, 산책·여행 소식을 신문처럼 읽어 보세요.'),
     'mroom' => array('mroom.php', '강아지가 좋아하는 음악을 골라 들려주는 도그워크 강아지 음악방. 혼자 있을 때·잠잘 때·클래식·신나는 산책 음악을 3D 방에서 함께 들어요.'),
     'goods' => array('goods.php', '우리 강아지 사진으로 만드는 맞춤 티셔츠·맨투맨·후드티·에코백. 디자이너와 시안을 주고받으며 원하는 스타일로 만들어 집까지 보내 드려요.'));
 $pub = isset($seoPub[$page]) && !get('id');
@@ -57,6 +58,7 @@ function feature_menu_items()
     $it[] = array('photos.php', '사진첩', '산책하며 찍은 사진', $ic('<path d="M3 8.5h3.4L8 6h8l1.6 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/>'));
     if (setting('story_on', '1') === '1') { $it[] = array('story.php', setting('story_name', '산책이야기'), '칠판에 붙이는 산책 쪽지', $ic('<path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6"/><path d="M8.5 9h7M8.5 12.5h4"/>')); }
     if (setting('mroom_on', '1') === '1') { $it[] = array('mroom.php', setting('mroom_name', '강아지 음악방'), '강아지가 좋아하는 음악 듣기', $ic('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>')); }
+    if (setting('news_on', '1') === '1') { $it[] = array('news.php', setting('news_name', '애견신문'), '하루 한 호, 반려견 뉴스', $ic('<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12.5h7M7 16h4"/>')); }
     if (setting('arcade_on', '1') === '1') { $it[] = array('arcade.php', '게임장', '멍멍 카트 · 순위표', $ic('<path d="M3 15h18l-2-5h-6l-2-3H7l-1 3H5z"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/>')); }
     // 산책 화면 안에서 여는 것: index.php?open=... 로 들어가면 산책을 시작하고 바로 연다
     if (setting('shop_on', '1') === '1') { $it[] = array('index.php?open=shop', setting('shop_name', '멍멍 애견상점'), '포인트로 옷 · 모자 · 간식', $ic('<path d="M8.2 4 3.4 6.9l2.1 3.6 2.2-1.3V20h8.6V9.2l2.2 1.3 2.1-3.6L15.8 4a3.9 3.9 0 0 1-7.6 0z"/>')); }
