@@ -60,3 +60,4 @@
   .mr-list .len { display: none; }
   .mr-vol input { width: 90px; }
 }
+.mr-opt.mr-walk { background: linear-gradient(180deg, #ffd36b, #ffb347); border-color: #e09a2d; color: #3e2817; font-weight: 700; }

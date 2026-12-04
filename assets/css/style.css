@@ -1242,3 +1242,20 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
 #hud.more-on .hud-point { animation: none; opacity: 0; }
 @keyframes hudPoint { 0%, 100% { transform: translate(0, -50%); } 50% { transform: translate(-7px, -50%); } }
 @media (max-width: 767px), (max-height: 480px) { .hud-point { font-size: 18px; right: calc(100% + 3px); } }
+
+/* 산책하면서 듣기: 왼쪽에 작은 TV (유튜브 플레이어는 200x200 이상 보여야 한다) */
+.wm { position: absolute; right: 22px; top: 176px; width: 220px; z-index: 4; border-radius: 16px; overflow: hidden; background: #1b140f; border: 3px solid var(--g-ink, #163a21); box-shadow: 0 6px 18px rgba(6, 30, 14, .35); }
+.wm-scr { position: relative; width: 100%; height: 204px; background: #000; }
+.wm-scr iframe, .wm-scr #wmPlayer { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.wm-bar { display: flex; align-items: center; gap: 4px; padding: 5px 6px; background: #fbf8ec; }
+.wm-bar b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 800; color: #1b4a2a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.wm-bar button { flex: none; width: 30px; height: 26px; border: 0; border-radius: 8px; background: #e9f3dc; color: #1b4a2a; font-size: 10px; font-weight: 900; cursor: pointer; letter-spacing: -2px; }
+.wm-bar #wmClose { background: #f6dcd6; color: #8a2b1a; font-size: 12px; letter-spacing: 0; }
+#hud.cafe .wm { display: none; }
+@media (max-width: 767px), (max-height: 480px) {
+  .wm { left: 8px; right: auto; top: 96px; width: 204px; border-width: 2px; border-radius: 12px; }
+  .wm-scr { height: 200px; }
+}
+@media (max-height: 480px) { .wm { top: 70px; } }
+
+.hud-btns { z-index: 5; }   /* 펼친 메뉴가 산책 음악 TV 위로 */

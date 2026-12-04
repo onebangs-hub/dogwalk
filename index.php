@@ -225,7 +225,6 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <button type="button" id="btnHelp" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 5.6c2.8-1 5.4-.9 8.2.8 2.8-1.7 5.4-1.8 8.2-.8v12.6c-2.8-1-5.4-.9-8.2.8-2.8-1.7-5.4-1.8-8.2-.8z"/><path d="M12 6.4v12.6"/></svg>도움말</button>
     </div>
     <button type="button" id="btnMap" class="hbtn hud-mapbtn" aria-pressed="false">지도</button>
-    <select id="soundSel" class="hud-sound" aria-label="소리 고르기"></select>
   </div>
 
   <script>
@@ -238,6 +237,17 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
     document.addEventListener('pointerdown', function (e) { if (hud.classList.contains('more-on') && !m.contains(e.target) && !b.contains(e.target)) set(false); });
   })();
   </script>
+  <!-- 산책하면서 듣기: 음악방에서 고른 곡을 작은 TV 로 튼다 (유튜브 규칙: 플레이어는 늘 보이게, 닫으면 멈춤) -->
+  <div id="walkMusic" class="wm hidden" aria-label="산책 음악">
+    <div class="wm-scr"><div id="wmPlayer"></div></div>
+    <div class="wm-bar">
+      <button type="button" id="wmPrev" aria-label="이전 곡">&#9664;&#9664;</button>
+      <b id="wmTitle"></b>
+      <button type="button" id="wmNext" aria-label="다음 곡">&#9654;&#9654;</button>
+      <button type="button" id="wmClose" aria-label="음악 끄기">&#10005;</button>
+    </div>
+  </div>
+
   <!-- 왼쪽: 자동 걷기 -->
   <button type="button" id="btnAuto" class="hbtn hud-auto" data-key="Q">자동 걷기</button>
 
@@ -820,5 +830,6 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 <?php echo app_script(); ?>
 <script>window.DOGWALK_CFG = <?php echo json_encode($js, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;</script>
 <script type="module" src="<?php echo h(asset('assets/js/game.js')); ?>"></script>
+<script src="<?php echo h(asset('assets/js/walkmusic.js')); ?>"></script>
 </body>
 </html>

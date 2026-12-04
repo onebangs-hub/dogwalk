@@ -211,6 +211,19 @@ $('mrPlay').addEventListener('click', () => {
   S.playing ? player.pauseVideo() : player.playVideo();
 });
 $('mrNext').addEventListener('click', () => next(false));
+// 산책하면서 듣기: 고른 곡(없으면 지금 칸의 첫 곡)부터 그 칸 목록을 산책 화면의 작은 TV 에서 이어 튼다
+$('mrWalk').addEventListener('click', () => {
+  let queue = S.queue, idx = S.idx;
+  if (idx < 0 || !queue.length) { queue = (C.list[S.cat] || []).slice(); idx = 0; }
+  if (!queue.length) { nowMsg('먼저 곡이 있는 칸을 골라 주세요.', 3); return; }
+  const data = { queue: queue.map((s) => ({ id: s.id, yt: s.yt, title: s.title })), idx };
+  if (player && ytReady) player.pauseVideo();
+  let inWalk = false;
+  try { inWalk = window.parent !== window && !!window.parent.dwWalkMusic; } catch (e) { inWalk = false; }
+  if (inWalk) { window.parent.postMessage({ type: 'dw-walkmusic', data }, location.origin); return; }
+  try { localStorage.setItem('dw_walkmusic', JSON.stringify(data)); } catch (e) { /* 저장 못 해도 산책은 간다 */ }
+  location.href = 'index.php?open=music';
+});
 $('mrPrev').addEventListener('click', prev);
 const opt = (id, key) => { const b = $(id); b.setAttribute('aria-pressed', S[key] ? 'true' : 'false');
   b.addEventListener('click', () => { S[key] = !S[key]; b.setAttribute('aria-pressed', S[key] ? 'true' : 'false'); store('mr_' + key, S[key] ? '1' : '0'); }); };

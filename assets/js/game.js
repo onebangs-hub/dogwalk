@@ -4787,19 +4787,46 @@ function soundStart() {           // 산책 시작 버튼을 누른 순간(브�
 function soundQuiet(key, on) {
   if (on) sound.quiet.add(key); else sound.quiet.delete(key);
   soundApply();
+  window.dispatchEvent(new CustomEvent('dw-quiet', { detail: Array.from(sound.quiet) }));   // 산책 음악(유튜브)도 따라 멈추고 다시 튼다
+}
+/* 새소리: 녹음 파일 없이 만들어 내는 짹짹·삐리리 (모든 코스 기본). 낮에는 자주, 노을에는 드문드문, 밤에는 쉰다.
+   새마다 음높이·울음 모양이 다르고 왼쪽·오른쪽 멀리서 들린다. 카페·병원·음악방·게임장, 산책 음악을 듣는 동안에는 쉰다 */
+const BIRD = { t: 2.5, kinds: [
+  { f0: 3000, f1: 4300, n: [2, 5], len: 0.07, gap: 0.09 },        // 짹짹 (참새)
+  { f0: 2400, f1: 3600, n: [1, 3], len: 0.22, gap: 0.16, wob: 28 }, // 삐리리 (떨리는 소리)
+  { f0: 4200, f1: 2600, n: [2, 4], len: 0.11, gap: 0.12 },        // 내려가는 휘파람
+  { f0: 1700, f1: 2300, n: [2, 2], len: 0.18, gap: 0.22 },        // 비둘기·까치처럼 낮은 소리
+] };
+function birdCall() {
+  const ctx = sound.ctx; if (!ctx) return;
+  const k = BIRD.kinds[Math.floor(Math.random() * BIRD.kinds.length)], pitch = 0.85 + Math.random() * 0.35;
+  const n = k.n[0] + Math.floor(Math.random() * (k.n[1] - k.n[0] + 1));
+  const out = ctx.createGain(); out.gain.value = 0.022 + Math.random() * 0.03;            // 멀리서 작게
+  let node = out;
+  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 1.6 - 0.8; out.connect(p); node = p; }
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1200; node.connect(hp); hp.connect(ctx.destination);
+  let t = ctx.currentTime + 0.05;
+  for (let i = 0; i < n; i++) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), len = k.len * (0.8 + Math.random() * 0.4);
+    o.type = 'sine';
+    o.frequency.setValueAtTime(k.f0 * pitch, t); o.frequency.exponentialRampToValueAtTime(k.f1 * pitch, t + len);
+    if (k.wob) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = k.wob; lg.gain.value = 180 * pitch; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + len + 0.02); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.02);
+    t += len + k.gap * (0.8 + Math.random() * 0.5);
+  }
+}
+function birdsTick(dt) {
+  if (!game.running || !sound.ctx || sound.quiet.size || cafe.inside || game.timeOfDay === 'night') return;
+  BIRD.t -= dt;
+  if (BIRD.t > 0) return;
+  birdCall();
+  if (Math.random() < 0.35) setTimeout(birdCall, 300 + Math.random() * 900);           // 가끔 다른 새가 대답한다
+  BIRD.t = game.timeOfDay === 'sunset' ? 6 + Math.random() * 9 : 2 + Math.random() * 5;
 }
 function soundStop() { if (sound.audio) sound.audio.pause(); ambientApply(); }
-(function initSound() {
-  const sel = $('soundSel');
-  const add = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label; sel.appendChild(o); };
-  add('steps', '발걸음 소리');
-  CFG.music.forEach((mu, i) => add('m' + i, '음악: ' + mu.title));
-  add('off', '소리 끄기');
-  const saved = store('dogwalk_sound');
-  if (saved && [].some.call(sel.options, (o) => o.value === saved)) sound.mode = saved;
-  sel.value = sound.mode;
-  sel.addEventListener('change', () => { sound.mode = sel.value; store('dogwalk_sound', sound.mode); soundApply(); sel.blur(); });
-}());
+// 소리 고르기 칸은 없앴다: 늘 발걸음·코스 소리. 음악은 음악방에서 고른 곡을 산책하며 듣는다 (assets/js/walkmusic.js)
+sound.mode = 'steps';
 
 function startWalk() {
   const name = $('dogName').value.trim().slice(0, 12);
@@ -7468,6 +7495,7 @@ function frame() {
   waterUniforms.uTime.value = elapsed;
   updateSea(elapsed);
   ambientVolume();
+  birdsTick(dt);
   updateCamera(dt, false);
   natureTick();                                                  // 카메라 둘레의 나무·풀만 알맞은 모양으로 고른다
   renderer.render(scene, camera);
@@ -7479,6 +7507,7 @@ function openFeature(k) {
   const go = () => {
     if (!game.running || cafe.inside || shop.open || vet.open) return;
     if (k === 'shop') shopOpen(0, 'point'); else if (k === 'mall') shopOpen(0, 'mall'); else if (k === 'cafe') cafeEnter(); else if (k === 'vet') vetEnter();
+    else if (k === 'music' && window.dwWalkMusic) window.dwWalkMusic.resume();     // 음악방에서 [산책하면서 듣기] 로 왔을 때
   };
   if (game.running) { go(); return; }
   const b = $('btnStart');
@@ -7487,7 +7516,7 @@ function openFeature(k) {
 }
 (() => {
   const k = new URLSearchParams(location.search).get('open');
-  if (k && /^(shop|mall|cafe|vet)$/.test(k)) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* 주소를 못 바꿔도 연다 */ } openFeature(k); }
+  if (k && /^(shop|mall|cafe|vet|music)$/.test(k)) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* 주소를 못 바꿔도 연다 */ } openFeature(k); }
   document.addEventListener('click', (e) => {                    // 이 화면에서 누르면 새로 고치지 않고 바로 연다
     const a = e.target.closest('a[data-open]'); if (!a) return;
     e.preventDefault();
