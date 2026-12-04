@@ -6062,7 +6062,7 @@ function shopRender() {
   const all = shop.items.filter((it) => it.sec === sec);
   const bar = $('shopMallBar');
   if (bar) {                                                    // 쇼핑몰 안내 띠 (설명 + 쇼핑몰 바로가기). 상품도 주소도 없으면 띄우지 않는다
-    const on = sec === 'mall' && !!(M.url || all.length);
+    const on = false;                                           // 안내 띠는 쓰지 않는다 (상품 카드의 [사러 가기] 로 충분하다)
     bar.classList.toggle('hidden', !on);
     if (on) {
       bar.innerHTML = '<span>' + escH(M.note || (all.length ? '실제 쇼핑몰 상품이에요. 마음에 드는 상품은 [사러 가기] 를 눌러 쇼핑몰에서 구매하세요.' : '실제 쇼핑몰이에요. [바로가기] 를 누르면 쇼핑몰이 새 창으로 열려요.')) + '</span>'
