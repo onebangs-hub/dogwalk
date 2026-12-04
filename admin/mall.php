@@ -32,11 +32,88 @@ function mall_host($u)
     return is_string($h) ? preg_replace('/^www\./i', '', $h) : '';
 }
 
+/** 스마트스토어 대표 사진을 서버가 직접 받아 uploads/items 에 저장 (긴 쪽 800px JPEG). 실패하면 '' */
+function mall_fetch_image($src, $key)
+{
+    if (!preg_match('#^https?://[a-z0-9.-]+\.(pstatic\.net|naver\.net)/#i', $src) || !function_exists('curl_init')) { return ''; }
+    $ch = curl_init($src);
+    curl_setopt_array($ch, array(CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 20,
+        CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', CURLOPT_SSL_VERIFYPEER => false));
+    $bin = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    if (!is_string($bin) || $code !== 200 || strlen($bin) < 200 || strlen($bin) > 20 * 1048576) { return ''; }
+    $info = @getimagesizefromstring($bin);
+    if (!$info || $info[0] * $info[1] > 40000000) { return ''; }
+    $im = @imagecreatefromstring($bin);
+    if (!$im) { return ''; }
+    $w = imagesx($im); $h = imagesy($im); $k = min(1, 800 / max($w, $h)); $nw = max(1, (int)round($w * $k)); $nh = max(1, (int)round($h * $k));
+    $out = imagecreatetruecolor($nw, $nh); imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+    imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    $dir = 'uploads/items'; if (!is_dir(DW_ROOT . '/' . $dir)) { @mkdir(DW_ROOT . '/' . $dir, 0755, true); }
+    $p = $dir . '/mall_ss_' . preg_replace('/\D/', '', $key) . '_' . bin2hex(random_bytes(3)) . '.jpg';
+    $ok = @imagejpeg($out, DW_ROOT . '/' . $p, 86); imagedestroy($im); imagedestroy($out);
+    return $ok ? $p : '';
+}
+/**
+ * 스마트스토어센터 [상품 조회/수정 > 엑셀 다운로드] 파일(CSV)로 상품을 한꺼번에 올린다.
+ * 판매중·전시중 상품만, 같은 상품(링크가 같은 것)은 이름·가격·사진을 새로 고친다. 결과: array(새로, 고침, 사진 실패, 건너뜀)
+ */
+function mall_import_csv($path, $storeBase)
+{
+    @set_time_limit(600);
+    $raw = file_get_contents($path);
+    if (substr($raw, 0, 3) === "\xEF\xBB\xBF") { $raw = substr($raw, 3); }
+    if (!mb_check_encoding($raw, 'UTF-8')) { $raw = mb_convert_encoding($raw, 'UTF-8', 'CP949'); }
+    $fp = fopen('php://temp', 'r+'); fwrite($fp, $raw); rewind($fp);
+    $head = fgetcsv($fp);
+    if (!$head) { return array(0, 0, 0, 0, '파일을 읽지 못했습니다.'); }
+    $col = array_flip(array_map('trim', $head));
+    foreach (array('상품번호(스마트스토어)', '상품명', '판매가', '대표이미지 URL') as $need) { if (!isset($col[$need])) { return array(0, 0, 0, 0, '스마트스토어 상품 파일이 아닌 것 같습니다. (' . $need . ' 칸이 없음)'); } }
+    $g = function ($r, $k) use ($col) { return isset($col[$k], $r[$col[$k]]) ? trim($r[$col[$k]]) : ''; };
+    $rowsIn = array();
+    while (($r = fgetcsv($fp)) !== false) { if (count($r) > 3) { $rowsIn[] = $r; } }
+    fclose($fp);
+    $new = $upd = $noimg = $skip = 0;
+    $sort = (int)val("SELECT COALESCE(MAX(sort), 0) FROM dw_items WHERE kind = 'link'");
+    foreach ($rowsIn as $r) {
+        $no = preg_replace('/\D/', '', $g($r, '상품번호(스마트스토어)'));
+        $name = cut($g($r, '스마트스토어전용 상품명') !== '' ? $g($r, '스마트스토어전용 상품명') : $g($r, '상품명'), 60);
+        if ($no === '' || $name === '' || ($g($r, '판매상태') !== '' && $g($r, '판매상태') !== '판매중') || ($g($r, '전시상태') !== '' && $g($r, '전시상태') !== '전시중')) { $skip++; continue; }
+        $list = (int)preg_replace('/\D/', '', $g($r, '판매가')); $sale = (int)preg_replace('/\D/', '', $g($r, '할인가'));
+        $price = $sale > 0 && $sale < $list ? number_format($sale) . '원 (정가 ' . number_format($list) . '원)' : number_format($list) . '원';
+        $desc = cut(trim($g($r, '소분류') . ($g($r, '세분류') !== '' ? ' · ' . $g($r, '세분류') : '')), 200);
+        $link = rtrim($storeBase, '/') . '/products/' . $no;
+        $old = row("SELECT * FROM dw_items WHERE kind = 'link' AND buy_url = ?", array($link));
+        $thumb = $old && $old['thumb_path'] !== '' && is_file(DW_ROOT . '/' . $old['thumb_path']) ? '' : mall_fetch_image($g($r, '대표이미지 URL'), $no);
+        if (!$old && $thumb === '') { $noimg++; }
+        if ($old) {
+            q('UPDATE dw_items SET name = ?, mall_price = ?, description = ?, thumb_path = ? WHERE id = ?', array($name, $price, $desc, $thumb !== '' ? $thumb : $old['thumb_path'], $old['id']));
+            $upd++;
+        } else {
+            $sort += 10;
+            q("INSERT INTO dw_items (kind, slot, name, description, model_path, thumb_path, price, amount, buy_url, section, mall_price, fit_scale, off_x, off_y, off_z, rot, sort, is_active, created_at)
+               VALUES ('link', '', ?, ?, '', ?, 0, 0, ?, 'mall', ?, 1, 0, 0, 0, 0, ?, 1, ?)", array($name, $desc, $thumb, $link, $price, min($sort, 9999), now()));
+            $new++;
+        }
+    }
+    return array($new, $upd, $noimg, $skip, '');
+}
+
 $formErr = false;                // 올리기·고치기에 문제가 있으면 true: 같은 화면을 쓴 내용 그대로 다시 보여 준다
 $keep = null; $keepImg = '';
 if (is_post()) {
     $act = post('act'); $id = (int)post('id');
     $old = $id > 0 ? row("SELECT * FROM dw_items WHERE id = ? AND kind = 'link'", array($id)) : null;
+    if ($act === 'import') {                                         // 스마트스토어 상품 파일로 한꺼번에 올리기
+        $base = mall_link_fix(post('store_base'));
+        if (!preg_match('#^https://smartstore\.naver\.com/[A-Za-z0-9_\-]+/?$#', $base)) { flash('스토어 주소는 https://smartstore.naver.com/스토어이름 형식으로 적어 주세요.', 'warn'); back('mall.php#import'); }
+        set_setting('mall_store_base', rtrim($base, '/'));
+        if (empty($_FILES['csv']['tmp_name']) || $_FILES['csv']['error'] !== UPLOAD_ERR_OK) { flash('상품 파일(CSV)을 골라 주세요.', 'warn'); back('mall.php#import'); }
+        if (strtolower(pathinfo($_FILES['csv']['name'], PATHINFO_EXTENSION)) !== 'csv') { flash('CSV 파일만 올릴 수 있습니다. (엑셀은 [다른 이름으로 저장 > CSV UTF-8])', 'warn'); back('mall.php#import'); }
+        $r = mall_import_csv($_FILES['csv']['tmp_name'], $base);
+        if ($r[4] !== '') { flash($r[4], 'warn'); }
+        else { flash('스마트스토어 상품을 가져왔습니다. 새로 ' . $r[0] . '개, 고침 ' . $r[1] . '개' . ($r[3] ? ', 판매중이 아니라 건너뜀 ' . $r[3] . '개' : '') . ($r[2] ? ' · 사진을 받지 못한 상품 ' . $r[2] . '개는 [고치기] 에서 사진을 올려 주세요.' : '.'), $r[2] ? 'warn' : 'ok'); }
+        back('mall.php#list');
+    }
     if ($act === 'settings') {
         $mu = mall_link_fix(post('mall_url'));
         if ($mu !== '' && !ad_url_ok($mu)) { flash('바로가기 주소는 http:// 또는 https:// 로 시작해야 합니다. (주소는 저장하지 않았습니다)', 'warn'); $mu = (string)setting('mall_url'); }
@@ -211,6 +288,13 @@ admin_head('쇼핑몰 상품', 'mall.php', '실제 쇼핑몰의 상품을 <b>하
   </div>
 </div>
 
+<div class="card" id="import"><h2>스마트스토어에서 한꺼번에 가져오기</h2>
+  <form method="post" enctype="multipart/form-data" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="import">
+    <div class="row"><label>스토어 주소<input type="text" name="store_base" value="<?php echo h(setting('mall_store_base', 'https://smartstore.naver.com/aiyo')); ?>"></label>
+      <label>상품 파일 (CSV)<input type="file" name="csv" accept=".csv,text/csv" required></label></div>
+    <p class="hint">스마트스토어센터 › 상품관리 › 상품 조회/수정 › [엑셀 다운로드] 로 받은 CSV 파일을 올리세요. 판매중·전시중 상품만 올라가고, 이미 올린 상품(링크가 같은 것)은 이름·가격만 새로 고칩니다. 대표 사진은 서버가 네이버에서 직접 받아 옵니다. (상품이 많으면 1~2분 걸립니다)</p>
+    <div><button class="b pri" onclick="this.textContent='가져오는 중… 잠시만요';">가져오기</button></div></form>
+</div>
 <div class="card" id="list"><h2>올린 상품 <small class="hint"><?php echo count($list); ?>개<?php echo $list ? ' · 게임에 보이는 것 ' . $on . '개 · ◀ ▶ 로 순서를 바꿉니다' : ''; ?></small></h2>
   <?php if ($list): ?>
   <div class="mp-list">
