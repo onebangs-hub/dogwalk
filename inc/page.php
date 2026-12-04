@@ -31,7 +31,7 @@ echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] 
     <button type="button" id="btnPushNav" class="linkbtn hidden js-push">알림 켜기</button>
     <a href="<?php echo h(url('index.php')); ?>">산책하기</a>
     <?php if ($u): ?>
-      <a href="<?php echo h(url('walk.php')); ?>">실제 산책</a>
+      <a href="<?php echo h(url('walk.php')); ?>">밖으로 산책</a>
       <a href="<?php echo h(url('photos.php')); ?>">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="<?php echo h(url('story.php')); ?>"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
       <?php if (setting('goods_on', '1') === '1'): ?><a href="<?php echo h(url('goods.php')); ?>"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>

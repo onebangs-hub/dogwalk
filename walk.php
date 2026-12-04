@@ -1,6 +1,6 @@
 <?php
 /**
- * 도그워크(DogWalk) - 실제 산책 재기 (휴대폰 전용)
+ * 도그워크(DogWalk) - 밖으로 산책 가기 (밖에서 강아지와 걷는 산책을 휴대폰으로 잰다)
  *   휴대폰의 위치(GPS)로 실제로 걸은 시간과 거리를 재서 기록으로 남긴다.
  *   - 위치 흔들림을 걸러 낸다: 정확도가 낮은 위치는 버리고, 칼만 필터로 다듬고, 제자리 흔들림·순간 튐은 거리에 넣지 않는다
  *   - 시간은 시계로 잰다(화면이 꺼져 타이머가 느려져도 맞는다). 멈춰 서 있던 시간은 '움직인 시간'에서 뺀다
@@ -37,15 +37,15 @@ $ico = array(   // 표시 아이콘 (지도·버튼·인증샷이 같은 모양�
 );
 $evName = array('pee' => '소변', 'poop' => '대변', 'water' => '물', 'rest' => '쉼');
 
-page_head('실제 산책 재기', 'walk');
+page_head('밖으로 산책 가기', 'walk');
 ?>
 <link rel="stylesheet" href="<?php echo h(asset('assets/vendor/leaflet/leaflet.css')); ?>">
 <script src="<?php echo h(asset('assets/vendor/leaflet/leaflet.js')); ?>"></script>
-<h1>실제 산책 재기</h1>
+<h1>밖으로 산책 가기</h1>
 <p class="lead">휴대폰을 들고 강아지와 밖을 걸으면 걸은 길·시간·거리와 강아지가 쓴 열량을 재 드립니다. 걸은 길은 <b>내 기록에만</b> 저장되며, 다른 보호자에게는 보이지 않습니다.</p>
 
 <div class="card rw-note" id="rwDesktop" hidden>
-  <p><b>산책 재기는 휴대폰에서 씁니다.</b> 지금 화면은 컴퓨터로 보입니다. 휴대폰 브라우저로 이 주소를 열어 주세요. 지난 기록과 인증샷은 여기서도 볼 수 있습니다.</p>
+  <p><b>밖으로 산책 가기는 휴대폰에서 씁니다.</b> 지금 화면은 컴퓨터로 보입니다. 휴대폰 브라우저로 이 주소를 열어 주세요. 지난 기록과 인증샷은 여기서도 볼 수 있습니다.</p>
 </div>
 <div class="card rw-note warn" id="rwNoGeo" hidden>
   <p id="rwNoGeoMsg">이 브라우저에서는 위치를 쓸 수 없습니다.</p>

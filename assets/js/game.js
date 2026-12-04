@@ -5590,6 +5590,12 @@ function foodShow(key, seatId, list) {
       if (!proto || cafe.food.get(key) !== F) return;
       const m = proto.clone(true);
       m.position.set(px, FOOD_TOP, pz); m.rotation.y = Math.atan2(ux, uz) + (c === 'croissant' || c === 'dogcookie' ? 0.5 : 0);
+      const plate = (c === 'coffee' || c === 'latte') && m.getObjectByName('plate');   // 컵 받침은 탁자에 두고 컵만 든다
+      if (plate) {
+        const hold = new THREE.Group(); hold.position.copy(m.position); hold.rotation.copy(m.rotation);
+        hold.userData.pop = old[k] ? 1 : 0; hold.scale.setScalar(FOOD_SCALE * (old[k] ? 1 : 0.01));
+        hold.add(plate); g.add(hold);
+      }
       const bb = new THREE.Box3().setFromObject(m);                 // 쥘 높이: 모델 높이의 45% (키운 뒤 기준)
       m.userData.code = c; m.userData.home = m.position.clone(); m.userData.ry = m.rotation.y; m.userData.gh = Math.max(0.02, (bb.max.y - bb.min.y) * FOOD_SCALE * 0.45);
       m.userData.pop = old[k] ? 1 : 0; m.scale.setScalar(FOOD_SCALE * (old[k] ? 1 : 0.01));
@@ -5609,17 +5615,20 @@ function foodTick(dt) {                                        // 새로 놓인 
    빵·케이크는 한 입 먹을 때마다 조금씩 작아진다. 강아지 간식은 사람이 먹지 않는다. 다른 회원도 이 화면에서 같은 동작을 한다 */
 const EAT_T = 4.8, DRINKS = { coffee: 1, latte: 1, juice: 1, smoothie: 1 };
 const _eP = new THREE.Vector3(), _eE = new THREE.Vector3(), _eA = new THREE.Vector3(), _eB = new THREE.Vector3(), _eT = new THREE.Vector3();
+const _eL = new THREE.Vector3(), _eFd = new THREE.Vector3(), _eSd = new THREE.Vector3(), _eC = new THREE.Vector3(), _eT2 = new THREE.Vector3(), _eS2 = new THREE.Vector3();
+const _eM4a = new THREE.Matrix4(), _eM4b = new THREE.Matrix4();
 const _eW2 = new THREE.Vector3(), _eH = new THREE.Vector3(), _eM = new THREE.Vector3(), _eG = new THREE.Vector3(), _eF = new THREE.Vector3(), _eUp = new THREE.Vector3(0, 1, 0);
 const _eQ = new THREE.Quaternion(), _eW = new THREE.Quaternion(), _ePW = new THREE.Quaternion(), _eS = new THREE.Quaternion();
 function eatRig(root) {
   if (root.userData.eat !== undefined) return root.userData.eat;
-  let a = null, f = null, h = null, hd = null, sp = null;
+  let a = null, f = null, h = null, hd = null, sp = null, mid = null, idx = null, pky = null;
   root.traverse((o) => {
     if (!o.isBone) return;
     if (!a && /rightarm$/i.test(o.name)) a = o; else if (!f && /rightforearm$/i.test(o.name)) f = o;
     else if (!h && /righthand$/i.test(o.name)) h = o; else if (!hd && /head$/i.test(o.name)) hd = o; else if (!sp && /spine1$/i.test(o.name)) sp = o;
+    else if (!mid && /righthandmiddle1$/i.test(o.name)) mid = o; else if (!idx && /righthandindex1$/i.test(o.name)) idx = o; else if (!pky && /righthandpinky1$/i.test(o.name)) pky = o;
   });
-  return (root.userData.eat = a && f && h && hd ? { a, f, h, hd, sp, qa: new THREE.Quaternion(), qf: new THREE.Quaternion() } : null);
+  return (root.userData.eat = a && f && h && hd ? { a, f, h, hd, sp, mid, idx, pky, qa: new THREE.Quaternion(), qf: new THREE.Quaternion() } : null);
 }
 function ikArm(R, target, w) {                               // 손목(R.h)을 target 으로. w 만큼만 섞는다
   if (w <= 0.001) return;
@@ -5665,7 +5674,7 @@ function eatTick(st, root, key, dt, yaw) {
   R.hd.getWorldPosition(_eM);
   _eF.set(Math.sin(yaw), 0, Math.cos(yaw));                                 // 사람이 보는 쪽
   const table = _eT.copy(_eH).addScaledVector(_eUp, gh);                    // 탁자에서 쥘 자리
-  const mouth = _eM.addScaledVector(_eF, 0.13).addScaledVector(_eUp, drink ? 0.01 - gh * 0.6 : -0.05);   // 입 앞에서 쥘 자리 (머리 뼈는 턱 높이쯤)
+  const mouth = _eM.addScaledVector(_eF, drink ? 0.16 : 0.14).addScaledVector(_eUp, drink ? 0.01 - gh * 0.6 : -0.05);   // 입 앞에서 쥘 자리 (머리 뼈는 턱 높이쯤)
   let w, k, hold = t > 1.0 && t < 3.9;
   if (t < 1.0) { w = ease(t / 1.0); k = 0; }
   else if (t < 1.8) { w = 1; k = ease((t - 1.0) / 0.8); }
@@ -5682,18 +5691,43 @@ function eatTick(st, root, key, dt, yaw) {
       R.sp.quaternion.copy(_ePW.invert().multiply(_eQ).multiply(_eW)); R.sp.updateMatrixWorld(true);
     }
   }
-  _eW2.copy(_eG).addScaledVector(_eF, -0.07).addScaledVector(_eUp, -0.015);  // 손목은 쥘 자리보다 몸 쪽
+  // 손 모양: 음료는 컵 옆을 감싸 쥐고(손가락 앞, 엄지·검지 위, 손바닥은 컵 쪽 = 왼쪽), 빵·케이크는 손바닥을 위로 받쳐 든다
+  const tilt = drink ? Math.min(1, k * 1.3) * (t > 1.8 && t < 3.1 ? 0.75 : 0.3) : 0;
+  _eL.set(_eF.z, 0, -_eF.x);                                    // 사람의 왼쪽
+  _eFd.copy(_eF); _eSd.copy(drink ? _eUp : _eB.copy(_eL).negate());
+  if (tilt) { _eQ.setFromAxisAngle(_eL, -tilt); _eFd.applyQuaternion(_eQ); _eSd.applyQuaternion(_eQ); }   // 마실 때는 손도 컵과 함께 기운다
+  // 손목 목표: 쥘 자리에서 손바닥 가운데(손목에서 손가락 쪽으로 7cm)와 컵 반지름만큼 물러난 곳
+  _eW2.copy(_eG).addScaledVector(_eFd, -0.075);
+  if (drink) _eW2.addScaledVector(_eL, -0.045); else _eW2.addScaledVector(_eUp, -0.02);
   ikArm(R, _eW2, w);
+  handAim(R, _eFd, _eSd, w);
   if (hold) {                                                   // 손에 들려 따라온다
     R.h.getWorldPosition(_eE);
-    _eE.addScaledVector(_eF, 0.07).addScaledVector(_eUp, -gh);
+    _eE.addScaledVector(_eFd, 0.075);                           // 손바닥 가운데
+    if (drink) _eE.addScaledVector(_eL, 0.045).addScaledVector(_eUp, -gh * Math.cos(tilt));
+    else _eE.addScaledVector(_eUp, 0.012);
     cafe.group.worldToLocal(_eE); m.position.copy(_eE);
-    const tilt = drink ? Math.min(1, k * 1.3) * (t > 1.8 && t < 3.1 ? 0.75 : 0.35) : 0;
-    m.rotation.set(0, m.userData.ry, 0); m.rotateOnWorldAxis(_eB.set(_eF.z, 0, -_eF.x), -tilt);   // 마실 때는 입 쪽으로 기울인다
+    m.rotation.set(0, m.userData.ry, 0); if (tilt) m.rotateOnWorldAxis(_eL, -tilt);
     if (!drink && !st.bit && t > 2.6) {                         // 먹은 만큼 작아진다 (절반까지)
       st.bit = true; m.userData.left = Math.max(0.5, (m.userData.left || 1) - 0.12); m.scale.setScalar(FOOD_SCALE * m.userData.left);
     }
   } else if (t <= 1.0 || t >= 3.9) { m.position.copy(m.userData.home); m.rotation.set(0, m.userData.ry, 0); st.bit = false; }
+}
+/* 손을 원하는 방향으로: fd = 손가락이 향할 쪽, sd = 새끼손가락에서 검지 쪽. 지금 손의 두 방향을 손가락 뼈 위치로 재서 맞춘다 */
+function handAim(R, fd, sd, w) {
+  if (w <= 0.001 || !R.mid || !R.idx || !R.pky) return;
+  R.h.updateMatrixWorld(true);
+  R.h.getWorldPosition(_eP); R.mid.getWorldPosition(_eE); R.idx.getWorldPosition(_eA); R.pky.getWorldPosition(_eB);
+  const f = _eE.sub(_eP).normalize(), sv = _eA.sub(_eB);
+  sv.addScaledVector(f, -sv.dot(f)).normalize();
+  _eM4a.makeBasis(f, sv, _eC.crossVectors(f, sv));
+  const f2 = _eT2.copy(fd).normalize(), s2 = _eS2.copy(sd); s2.addScaledVector(f2, -s2.dot(f2)).normalize();
+  _eM4b.makeBasis(f2, s2, _eC.crossVectors(f2, s2));
+  _eM4b.multiply(_eM4a.transpose());
+  _eQ.setFromRotationMatrix(_eM4b); _eS.identity().slerp(_eQ, w);
+  R.h.getWorldQuaternion(_eW); R.h.parent.getWorldQuaternion(_ePW);
+  R.h.quaternion.copy(_ePW.invert().multiply(_eS).multiply(_eW));
+  R.h.updateMatrixWorld(true);
 }
 function foodClearMine() { cafe.myFood = []; cafe.orders++; foodShow('me', 0, ''); }
 function withIga(name) {                                       // 받침에 맞는 '이/가'

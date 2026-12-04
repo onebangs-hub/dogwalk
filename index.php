@@ -365,7 +365,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <button type="button" id="btnHistory0">산책 기록</button>
       <span id="langSlot"></span>
       <?php if ($u): ?>
-      <a href="walk.php" class="navlink opt">실제 산책</a>
+      <a href="walk.php" class="navlink opt">밖으로 산책</a>
       <a href="photos.php" class="navlink opt">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="story.php" class="navlink opt"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
       <?php if (setting('goods_on', '1') === '1'): ?><a href="goods.php" class="navlink opt"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>
@@ -450,9 +450,11 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <button type="button" id="btnStart" class="btn-go">산책 시작</button>
     </div>
     <?php if ($u): ?>
-    <!-- 휴대폰에서만 보이는 칸: 밖에서 실제로 걷는 산책 재기 -->
+    <!-- 휴대폰에서만 보이는 칸: 밖으로 산책 가기 (밖에서 강아지와 걷는 산책 기록) -->
     <a class="real-cta" href="<?php echo h(url('walk.php')); ?>">
-      <b>실제 산책 재기</b><span>휴대폰을 들고 밖에서 걸으면 시간 · 거리 · 걸은 길이 기록됩니다</span>
+      <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.2-5.4 6.2-10.4a6.2 6.2 0 0 0-12.4 0C5.8 15.6 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.3"/></svg></i>
+      <em><b>밖으로 산책 가기</b><span>밖에서 걸은 길 · 거리 · 강아지 칼로리를 남겨요</span></em>
+      <svg class="arr" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg>
     </a>
     <?php endif; ?>
     <a class="cue" href="#more">조작 방법과 기능<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></a>
@@ -545,8 +547,8 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
         </article>
         <?php endif; ?>
         <article class="feat">
-          <h3>진짜 산책 기록</h3>
-          <p>휴대폰을 들고 밖에서 걸으면 시간 · 거리 · 걸은 길이 지도에 남고, 걸은 만큼 포인트도 쌓입니다.</p>
+          <h3>밖으로 산책 가기</h3>
+          <p>휴대폰을 들고 강아지와 밖을 걸으면 걸은 길 · 시간 · 거리 · 강아지 칼로리가 남고, 산책 인증샷도 만들 수 있습니다.</p>
         </article>
         <article class="feat">
           <h3>산책 사진첩</h3>
