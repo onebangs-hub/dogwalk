@@ -31,8 +31,8 @@ $cfg = array(
     'nick' => $u ? $u['nickname'] : '보호자', 'dogName' => $u && $u['dog_name'] ? $u['dog_name'] : '우리 강아지',
     'kartModel' => model_file_ok('assets/models/kart/kart.glb') ? asset('assets/models/kart/kart.glb') : '',   // Blender 로 만든 장난감 자동차
     'engineSound' => model_file_ok('assets/audio/kart_engine.mp3') ? asset('assets/audio/kart_engine.mp3') : '',   // 달리는 소리 (되풀이)
-    'bgm' => model_file_ok('assets/audio/kart_bgm.mp3') ? asset('assets/audio/kart_bgm.mp3') : '',            // 배경음악 (8초 되풀이)
-    'bgmLoop' => 8.0,
+    'bgm' => model_file_ok('assets/audio/kart_bgm.mp3') ? asset('assets/audio/kart_bgm.mp3') : '',            // 배경음악 (마지막 끝맺음 전까지 20마디를 되풀이)
+    'bgmLoop' => 36.94,
     'revSound' => model_file_ok('assets/audio/kart_rev.mp3') ? asset('assets/audio/kart_rev.mp3') : '',         // 출발 소리
     'rivals' => $rivals, 'best' => $best, 'pts' => (int)setting('game_pts', '10'),
 );
