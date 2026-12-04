@@ -275,7 +275,8 @@ function itemsTick(dt) {
     for (const k of karts) {
       if ((k.x - b.x) ** 2 + (k.z - b.z) ** 2 < 2.2 * 2.2 && k.y < 1.5) {
         b.t = 3.5; b.g.visible = false;
-        if (!k.item && !k.rolling) { k.rolling = 0.8; k.itemNext = rollItem(k); if (k.isPlayer) sfx('pick'); }
+        if (k.isPlayer) sfx('pick');                                  // 이미 아이템이 있어도 먹은 소리는 난다
+        if (!k.item && !k.rolling) { k.rolling = 0.8; k.itemNext = rollItem(k); }
         break;
       }
     }
@@ -808,7 +809,9 @@ function sfx(kind) {
   if (!AC || !soundOn) return;
   if (kind === 'pick') {                                            // 선물꾸러미: 올려 준 소리, 없으면 띵
     if (!eng.pick) return sfx('ding');
-    const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = eng.pick; g.gain.value = 1.8; s.connect(g); g.connect(eng.out); s.start(); return;
+    const s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime; s.buffer = eng.pick; g.gain.value = 1.6; s.connect(g); g.connect(eng.out); s.start();
+    if (eng.bgm) { const bg = eng.bgm.bg.gain; bg.cancelScheduledValues(t); bg.setTargetAtTime(0.3, t, 0.03); bg.setTargetAtTime(0.8, t + 0.9, 0.25); }   // 배경음악을 잠깐 줄여 잘 들리게
+    return;
   }
   const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(eng.out);
   if (kind === 'beep' || kind === 'go') { o.type = 'square'; o.frequency.value = kind === 'go' ? 880 : 440; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'go' ? 0.6 : 0.25)); o.start(t); o.stop(t + 0.7); }
