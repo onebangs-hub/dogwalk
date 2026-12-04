@@ -218,6 +218,7 @@ CREATE TABLE IF NOT EXISTS dw_stories (
   photo_path VARCHAR(160) NULL,
   color TINYINT NOT NULL DEFAULT 0,
   status TINYINT(1) NOT NULL DEFAULT 1,
+  sample TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL,
   KEY ix_list (status, id), KEY ix_user (user_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

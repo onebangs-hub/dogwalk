@@ -29,6 +29,9 @@ if (is_post()) {
             q('DELETE FROM dw_stories WHERE id = ?', array($s['id']));
             flash('쪽지를 지웠습니다.');
         }
+    } elseif ($act === 'samples_off') {                       // 운영진이 붙인 예시 쪽지를 한 번에 내린다
+        $n = q('DELETE FROM dw_stories WHERE sample = 1')->rowCount();
+        flash('예시 쪽지 ' . nf($n) . '장을 내렸습니다.');
     } elseif ($act === 'purge') {
         $n = q('DELETE FROM dw_story_log WHERE created_at < ?', array(date('Y-m-d H:i:s', time() - clampi(post('days'), 0, 3650) * 86400)))->rowCount();
         flash('심사 기록 ' . nf($n) . '건을 지웠습니다.');
@@ -77,6 +80,11 @@ admin_head('산책이야기', 'story.php', '회원이 칠판 입간판에 쪽지
   <p class="hint">시험과 회원의 쪽지 심사는 Anthropic 에 요금이 청구됩니다. 글만 있으면 보통 입력 천 토큰 안팎, 사진이 있으면 천여 토큰이 더 듭니다.</p>
 </div>
 </div>
+<?php $sampleN = (int)val('SELECT COUNT(*) FROM dw_stories WHERE sample = 1'); if ($sampleN): ?>
+<div class="card"><h2>예시 쪽지 <small><?php echo nf($sampleN); ?>장 · 작성자가 '도그워크 예시'로 보입니다</small></h2>
+  <form method="post" data-confirm="예시 쪽지 <?php echo nf($sampleN); ?>장을 모두 내릴까요? 되돌릴 수 없습니다."><?php echo csrf_field(); ?><input type="hidden" name="act" value="samples_off"><button class="b danger">예시 쪽지 모두 내리기</button> <span class="hint">실제 이용자 쪽지가 쌓이면 눌러 주세요.</span></form>
+</div>
+<?php endif; ?>
 <div class="card"><h2>붙은 쪽지 <small><?php echo nf($total); ?>장</small></h2><div class="table-wrap"><table>
 <thead><tr><th>일시</th><th>회원</th><th>글</th><th>사진</th><th>상태</th><th>관리</th></tr></thead><tbody>
 <?php foreach ($list as $s): ?>

@@ -2,6 +2,7 @@
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
  *  51: 지금 접속한 사람 수 (dw_online: 기기마다 마지막으로 화면을 연 시각)
+ *  52: 산책이야기 예시 쪽지 (dw_stories.sample = 1, 작성자는 '도그워크 예시'로 보인다. 관리자 > 산책이야기에서 한 번에 내릴 수 있다)
  *  50: 로그인 없이 기기마다 계정 - dw_users.device(기기 계정 표시), reg_ip(같은 IP 에서 너무 많이 만들지 않게)
  *  49: 산책길 선물 상자를 연 기록 (dw_gifts)
  *  48: 애견카페 파라솔 의자 - 앉은 자리(dw_presence.seat / seat_at), 대화는 같은 탁자끼리(dw_cafe_chat.tbl)
@@ -641,6 +642,29 @@ function dw_migrate($from)
             seen INT UNSIGNED NOT NULL,
             KEY ix_seen (seen)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+    if ($from < 52) {                                  // 산책이야기 예시 쪽지: 운영진이 쓴 글이라는 것이 보이게 '도그워크 예시'로 붙인다
+        if (!dw_has_column('dw_stories', 'sample')) { db()->exec('ALTER TABLE dw_stories ADD COLUMN sample TINYINT(1) NOT NULL DEFAULT 0 AFTER status'); }
+        if (!(int)val('SELECT COUNT(*) FROM dw_stories WHERE sample = 1')) {
+            $admin = (int)val("SELECT id FROM dw_users WHERE role = 'admin' ORDER BY id LIMIT 1");
+            $list = array(
+                array('호두', '오늘 한강에서 바람이 시원해서 호두가 귀를 펄럭이며 뛰었어요. 다리 밑 그늘에서 잠깐 쉬었다 가니 딱 좋네요 🐾', 2, 6, 7),
+                array('두부', '서울숲 흙길은 발바닥이 편한지 두부가 냄새 맡느라 한 걸음에 세 번씩 멈춰요. 오늘은 천천히 걷는 날!', 4, 5, 15),
+                array('콩이', '노을 산책 처음 해 봤는데 하늘이 주황색으로 물들어서 사진을 몇 장이나 찍었는지 몰라요. 콩이도 얌전히 기다려 줬어요.', 1, 5, 18),
+                array('보리', '보리가 공 던지기에 빠져서 오늘 산책은 거의 공놀이였어요 ㅎㅎ 돌아오는 길엔 물 꼭 챙기기!', 3, 4, 8),
+                array('밤이', '밤 산책은 가로등 불빛이 예뻐요. 다만 어두우니 목줄은 짧게, 반짝이 목걸이 하나 있으면 든든합니다.', 0, 4, 21),
+                array('초코', '해운대 바닷길 걸었어요. 초코가 파도 소리에 깜짝 놀라 제 뒤에 숨었는데 금방 적응해서 신나게 걸었답니다 🌊', 5, 3, 11),
+                array('라떼', '오늘 라떼한테 루돌프 머리띠 씌워 봤어요. 지나가는 보호자분들이 다들 웃어 주셔서 기분 좋은 산책이었어요 🦌', 2, 3, 16),
+                array('감자', '제주 해안길 코스 강추해요. 길이 넓어서 감자가 마음껏 뛰고, 중간중간 벤치에서 쉬어 가기 좋아요.', 4, 2, 10),
+                array('모카', '모카는 아파트 단지 한 바퀴가 딱 맞는 체력이에요. 짧아도 매일 나가는 게 중요하다고 하더라고요!', 1, 1, 20),
+                array('하루', '비 그친 뒤 산책은 냄새가 많아서 그런지 하루가 엄청 신나 해요. 집에 와서 발 닦아 주는 것까지 산책 끝 ✔️', 3, 0, 9),
+            );
+            foreach ($list as $i => $s) {
+                $at = date('Y-m-d', time() - $s[3] * 86400) . ' ' . sprintf('%02d:%02d:00', $s[4], ($i * 17 + 5) % 60);
+                q('INSERT INTO dw_stories (user_id, nickname, dog_name, body, photo_path, color, status, sample, created_at) VALUES (?, ?, ?, ?, NULL, ?, 1, 1, ?)',
+                    array($admin, '도그워크 예시', $s[0], $s[1], $s[2], $at));
+            }
+        }
     }
     set_setting('schema_ver', DW_SCHEMA);
 }
