@@ -444,7 +444,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
     <div class="more-in">
       <p class="eyebrow">산책 준비</p>
       <h2>이렇게 걷습니다</h2>
-      <p class="more-lead"><?php echo h(setting('hero_lead')); ?> 이름 · 입힌 옷 · 포인트는 지금 쓰는 기기에 그대로 남습니다.</p>
+      <p class="more-lead"><?php echo h(setting('hero_lead')); ?></p>
 
       <?php if ($u): ?>
       <div class="keys wide">
@@ -481,6 +481,10 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
           <h3>배경 코스 <?php echo count($courseNames); ?>곳</h3>
           <p><?php echo h(implode(' · ', array_slice($courseNames, 0, 3))) . (count($courseNames) > 3 ? ' 외 ' . (count($courseNames) - 3) . '곳' : ''); ?>. 출발 지점과 하늘이 모두 달라집니다.</p>
         </article>
+        <article class="feat">
+          <h3>낮 · 노을 · 밤</h3>
+          <p>같은 길도 시간대를 바꾸면 하늘빛과 가로등 불빛이 달라집니다. 산책 중에 <b>N</b> 키로 바로 바꿀 수 있습니다.</p>
+        </article>
         <?php if (setting('cafe_on', '1') === '1'): ?>
         <article class="feat">
           <h3><?php echo h(setting('cafe_name', '멍멍 애견카페')); ?></h3>
@@ -491,6 +495,12 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
           <h3>기록과 포인트</h3>
           <p>걸은 거리 · 시간 · 점수가 남고, 쌓인 포인트로 새 강아지를 데려옵니다.</p>
         </article>
+        <?php if (setting('gift_on', '1') === '1'): ?>
+        <article class="feat">
+          <h3>산책길 선물 상자</h3>
+          <p>길 곳곳에 놓인 선물 상자를 열면 포인트가 나오고, 가끔은 상점의 옷이나 소품이 들어 있습니다.</p>
+        </article>
+        <?php endif; ?>
         <?php if (setting('presence', '1') === '1'): ?>
         <article class="feat">
           <h3>같은 시간의 다른 보호자</h3>
@@ -523,10 +533,32 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
           <h3>산책 사진첩</h3>
           <p>산책하다 [사진]을 누르면 강아지와 풍경이 찍혀 내 사진첩에 모입니다.</p>
         </article>
+        <?php if (setting('story_on', '1') === '1'): ?>
+        <article class="feat">
+          <h3><?php echo h(setting('story_name', '산책이야기')); ?></h3>
+          <p>오늘 산책에서 있었던 일을 칠판에 쪽지로 붙이고, 다른 보호자들의 이야기도 읽어 봅니다. 산책 사진을 함께 붙일 수도 있습니다.</p>
+        </article>
+        <?php endif; ?>
         <article class="feat">
           <h3>개인기와 교감</h3>
           <p>앉아 · 손 · 점프 · 돌아 개인기, 쓰다듬기, 공 던지기, 물 주기로 행복 · 체력 · 수분을 챙겨 줍니다.</p>
         </article>
+        <article class="feat">
+          <h3>가입 없이 바로</h3>
+          <p>회원가입 없이 바로 걷습니다. 강아지 이름 · 입힌 옷 · 포인트는 지금 쓰는 기기에 그대로 남습니다.</p>
+        </article>
+        <?php if (setting('pwa_enabled') === '1'): ?>
+        <article class="feat">
+          <h3>홈 화면에 앱처럼</h3>
+          <p>메뉴의 [앱 설치]를 누르면 휴대폰 홈 화면에 도그워크 아이콘이 생겨 앱처럼 바로 열 수 있습니다.</p>
+        </article>
+        <?php endif; ?>
+        <?php if (setting('push_enabled') === '1' && setting('vapid_public') !== '' && in_array('remind', explode(',', setting('push_events')), true)): ?>
+        <article class="feat">
+          <h3>산책 알림</h3>
+          <p>알림을 켜 두면 오늘 아직 걷지 않은 날 저녁에 "산책을 기다려요" 하고 알려 드립니다.</p>
+        </article>
+        <?php endif; ?>
       </div>
 
       <div class="strip">
