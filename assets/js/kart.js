@@ -327,7 +327,8 @@ function itemsTick(dt) {
     if (w.t > 0.5) { scene.remove(w.m); waves.splice(n, 1); }
   }
 }
-function itemsReset() {
+function itemsReset() {
+  if (typeof skidReset === 'function') skidReset();
   projs.splice(0).forEach((p) => scene.remove(p.m)); puddles.splice(0).forEach((p) => scene.remove(p.m)); waves.splice(0).forEach((p) => scene.remove(p.m));
   gifts.forEach((b) => { b.t = 0; b.g.visible = true; b.g.scale.setScalar(b.g.userData.s || 1); });
   karts.forEach((k) => { k.item = null; k.rolling = 0; k.itemHold = 0; k.spinT = 0; k.shield = 0; k.y = 0; k.vy = 0; });
@@ -578,6 +579,7 @@ function step(k, inp, dt) {
   if (inp.thr > 0) { if (k.v < maxV) k.v += (k.boost > 0 ? 34 : 19) * inp.thr * dt * (1 - 0.55 * k.v / maxV); else k.v -= (k.v - maxV) * 2.2 * dt; }
   else k.v -= Math.sign(k.v) * Math.min(Math.abs(k.v), 6 * dt);
   if (inp.brk > 0) k.v -= (k.v > 0 ? 34 : 9) * inp.brk * dt;
+  k.braking = inp.brk > 0 && k.v > 12;
   if (k.v < -7) k.v = -7;
   if (offroad) k.v -= k.v * 0.9 * dt;
   // 방향: 빠를수록 조금 덜 돈다. 드리프트 중에는 더 많이 돌고, 달리는 방향(va)은 늦게 따라와 미끄러진다
@@ -633,14 +635,14 @@ function aiInput(k, dt) {
   const bend = turnAhead(k.idx, 40);
   // 비등비등하게: 나보다 뒤에 있으면 점점 빨라지고, 앞서 나가면 조금 늦춰 늘 가까이에서 다툰다 (거리는 중심선 점 수, 한 점 약 1.2m)
   const gap = player.prog - k.prog;
-  const rub = gap > 0 ? 1 + clamp(gap / 90, 0, 1) * 0.2 : 1 - clamp(-gap / 110, 0, 1) * 0.14;
+  const rub = gap > 0 ? 1 + clamp(gap / 80, 0, 1) * 0.22 : 1 - clamp(-gap / 160, 0, 1) * 0.05;   // 앞서도 거의 늦추지 않는다
   k.rub += ((rub || 1) - (k.rub || 1)) * Math.min(1, dt * 1.5);
   const sharp = Math.max(bend, turnAhead(k.idx, 22) * 1.4);                           // 머리핀은 가까이서도 본다
-  let vt = (MAXV - 0.8 + k.skill * 1.2) * k.rub * (1 - 0.55 * clamp(sharp / 1.8, 0, 1));
+  let vt = (MAXV + 0.6 + k.skill * 1.6) * k.rub * (1 - 0.47 * clamp(sharp / 1.8, 0, 1));
   if (player.boost > 0 && gap > -40 && gap < 60) vt *= 1.05;                          // 내가 부스터를 쓰면 가까운 카트도 힘을 낸다
-  k.gauge += (bend > 0.5 && k.v > 14 ? 0.11 : 0.012) * dt;                             // 굽은 길을 돌며 부스터 게이지를 모은다
+  k.gauge += (bend > 0.5 && k.v > 14 ? 0.16 : 0.02) * dt;                             // 굽은 길을 돌며 부스터 게이지를 모은다
   if (k.gauge >= 1) { k.gauge = 0; k.bottles = Math.min(2, k.bottles + 1); }
-  const boost = k.bottles > 0 && bend < 0.15 && (gap > 15 || Math.random() < 0.004);
+  const boost = k.bottles > 0 && bend < 0.2 && (gap > 0 || Math.random() < 0.01);   // 곧은 길이면 부스터를 아끼지 않는다
   return { thr: k.v < vt ? 1 : 0, brk: k.v > vt + 3 ? 0.5 : 0, st, drift: false, boost };
 }
 function collide() {
@@ -657,6 +659,51 @@ function collide() {
 
 /* ---------- 카메라·그리기 ---------- */
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+/* ---------- 스키드 마크: 미끄러지거나 세게 멈추면 뒷바퀴 자리에 검은 자국이 남는다 (오래된 것부터 덮어쓴다) ---------- */
+const SKID_MAX = 2400;
+const skidGeo = new THREE.BufferGeometry();
+skidGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SKID_MAX * 4 * 3), 3));
+skidGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(SKID_MAX * 4 * 4), 4));
+{ const idx = new Uint32Array(SKID_MAX * 6); for (let i = 0; i < SKID_MAX; i++) { const a = i * 4; idx.set([a, a + 2, a + 1, a + 1, a + 2, a + 3], i * 6); } skidGeo.setIndex(new THREE.BufferAttribute(idx, 1)); }
+const skidMesh = new THREE.Mesh(skidGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+skidMesh.frustumCulled = false; skidMesh.renderOrder = 1; scene.add(skidMesh);
+let skidN = 0;
+function skidAmount(k) {                                     // 0 = 안 미끄러짐, 1 = 많이
+  if (k.y > 0 || Math.abs(k.v) < 6) return 0;
+  let a = 0;
+  if (k.drift) a = 0.55 + k.slip * 1.4;
+  else if (k.slip > 0.1) a = (k.slip - 0.1) * 4;
+  if (k.braking) a = Math.max(a, 0.7);
+  if (k.spinT > 0) a = 1;
+  return clamp(a, 0, 1);
+}
+const _sk = [0, 0];
+function rearWheel(k, side) { const lx = side * 0.62, lz = -0.66, c = Math.cos(k.h), s = Math.sin(k.h); _sk[0] = k.x + lx * c + lz * s; _sk[1] = k.z - lx * s + lz * c; return _sk; }
+function skidMarks(k) {
+  const a = skidAmount(k);
+  k.skid = a;
+  if (!k.skidLast) k.skidLast = [null, null];
+  [-1, 1].forEach((side, n) => {
+    const p = rearWheel(k, side), L = k.skidLast[n];
+    if (a < 0.08 || Math.abs(k.off) > W / 2 + 1.5) { k.skidLast[n] = null; return; }    // 잔디에는 안 남긴다
+    if (!L) { k.skidLast[n] = [p[0], p[1]]; return; }
+    const dx = p[0] - L[0], dz = p[1] - L[1], d = Math.hypot(dx, dz);
+    if (d < 0.35) return;
+    if (d > 3) { k.skidLast[n] = [p[0], p[1]]; return; }
+    const nx = -dz / d * 0.15, nz = dx / d * 0.15, i = skidN % SKID_MAX, pos = skidGeo.attributes.position.array, col = skidGeo.attributes.color.array, y = 0.045;
+    pos.set([L[0] + nx, y, L[1] + nz, L[0] - nx, y, L[1] - nz, p[0] + nx, y, p[1] + nz, p[0] - nx, y, p[1] - nz], i * 12);
+    const al = 0.4 + a * 0.45;
+    for (let v = 0; v < 4; v++) col.set([0.02, 0.02, 0.025, al], i * 16 + v * 4);
+    skidN++; k.skidLast[n] = [p[0], p[1]];
+    skidGeo.attributes.position.needsUpdate = true; skidGeo.attributes.color.needsUpdate = true;
+  });
+}
+function skidReset() {
+  skidGeo.attributes.position.array.fill(0); skidGeo.attributes.color.array.fill(0); skidN = 0;
+  skidGeo.attributes.position.needsUpdate = true; skidGeo.attributes.color.needsUpdate = true;
+  karts.forEach((k) => { k.skidLast = null; k.skid = 0; });
+}
+
 function placeKart(k, dt) {
   k.g.position.set(k.x, (k.y || 0) * 1.0, k.z);
   k.g.rotation.y = k.h + (k.spinT > 0 ? k.spinT * 9 : 0);                              // 빙글
@@ -720,7 +767,15 @@ function audioInit() {
   const ns = AC.createBufferSource(); ns.buffer = nb; ns.loop = true;
   const nf = AC.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2600; nf.Q.value = 1.4;
   const ng = AC.createGain(); ng.gain.value = 0; ns.connect(nf); nf.connect(ng); ng.connect(out); ns.start();
-  eng = { o1, o2, f, g, ng, out, nb, sample: null, rev: null };
+  // 끽~ 타이어 소리: 높은 음(살짝 떨리는)과 좁은 대역 잡음을 섞는다
+  const sq1 = AC.createOscillator(), sq2 = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), sqf = AC.createBiquadFilter(), sqg = AC.createGain();
+  sq1.type = 'sawtooth'; sq1.frequency.value = 1180; sq2.type = 'square'; sq2.frequency.value = 1730; lfo.frequency.value = 11; lg.gain.value = 55;
+  lfo.connect(lg); lg.connect(sq1.frequency); lg.connect(sq2.frequency);
+  sqf.type = 'bandpass'; sqf.frequency.value = 1500; sqf.Q.value = 3.5; sqg.gain.value = 0;
+  sq1.connect(sqf); sq2.connect(sqf); sqf.connect(sqg); sqg.connect(out); sq1.start(); sq2.start(); lfo.start();
+  const sn = AC.createBufferSource(); sn.buffer = nb; sn.loop = true; const snf = AC.createBiquadFilter(); snf.type = 'bandpass'; snf.frequency.value = 3200; snf.Q.value = 5;
+  sn.connect(snf); snf.connect(sqg); sn.start();
+  eng = { o1, o2, f, g, ng, out, nb, sample: null, rev: null, sqg, sq1, sq2 };
   // 달리는 소리: 올려 준 엔진 소리를 이어지게 잘라 둔 것(kart_engine.mp3)을 되풀이하며 속도에 맞춰 높낮이를 바꾼다. 못 받으면 만든 소리 그대로
   const get = (url) => fetch(url).then((r) => r.arrayBuffer()).then((b) => new Promise((ok, no) => AC.decodeAudioData(b, ok, no)));
   if (C.engineSound) get(C.engineSound).then((buf) => {
@@ -730,6 +785,16 @@ function audioInit() {
     eng.sample = { src, sg }; g.gain.value = 0;
   }).catch(() => { });
   if (C.revSound) get(C.revSound).then((buf) => { eng.rev = buf; }).catch(() => { });
+  // 배경음악: 앞의 빈 곳을 건너뛰고 박자 길이(bgmLoop초)만큼 끊김 없이 되풀이한다
+  if (C.bgm) get(C.bgm).then((buf) => {
+    const ch = buf.getChannelData(0); let st = 0; while (st < ch.length && Math.abs(ch[st]) < 1e-3) st++;
+    const s0 = st / buf.sampleRate, L = +C.bgmLoop || 0;
+    const src = AC.createBufferSource(), bg = AC.createGain(); src.buffer = buf; src.loop = true;
+    src.loopStart = s0; src.loopEnd = L > 1 && s0 + L <= buf.duration + 0.05 ? Math.min(buf.duration, s0 + L) : buf.duration;
+    bg.gain.value = 0; src.connect(bg); bg.connect(out); src.start(0, s0);
+    bg.gain.setTargetAtTime(0.3, AC.currentTime, 0.4);                                      // 천천히 커진다
+    eng.bgm = { src, bg };
+  }).catch(() => { });
 }
 function sfx(kind) {
   if (!AC || !soundOn) return;
@@ -755,13 +820,20 @@ function engineSound(dt) {
     const k = clamp(sp / BOOSTV, 0, 1), on = live && !race.paused;
     eng.sample.src.playbackRate.setTargetAtTime(0.62 + k * 0.78 + (player.boost > 0 ? 0.12 : 0), AC.currentTime, 0.08);
     eng.sample.sg.gain.setTargetAtTime(on ? 0.16 + k * 0.42 + (player.y > 0 ? -0.08 : 0) : 0, AC.currentTime, 0.12);
-    eng.ng.gain.setTargetAtTime(player.drift && race.state === 'run' ? 0.06 + player.slip * 0.1 : 0, AC.currentTime, 0.04);
+    skidSound();
     return;
   }
   eng.o1.frequency.setTargetAtTime(base, AC.currentTime, 0.05); eng.o2.frequency.setTargetAtTime(base * 0.5, AC.currentTime, 0.05);
   eng.f.frequency.setTargetAtTime(500 + sp * 40, AC.currentTime, 0.05);
   eng.g.gain.setTargetAtTime(race.state === 'run' || race.state === 'count' || race.state === 'end' ? 0.04 + sp * 0.0012 : 0, AC.currentTime, 0.1);
-  eng.ng.gain.setTargetAtTime(player.drift && race.state === 'run' ? 0.06 + player.slip * 0.1 : 0, AC.currentTime, 0.04);
+  skidSound();
+}
+function skidSound() {                                           // 미끄러지는 만큼 끽~
+  const a = race.state === 'run' && !race.paused ? (player.skid || 0) : 0, t = AC.currentTime;
+  eng.ng.gain.setTargetAtTime(0, t, 0.05);
+  eng.sqg.gain.setTargetAtTime(a > 0.08 ? 0.05 + a * 0.11 : 0, t, a > 0.08 ? 0.03 : 0.08);
+  const sp = clamp(Math.abs(player.v) / BOOSTV, 0, 1);
+  eng.sq1.detune.setTargetAtTime(sp * 300 - 150, t, 0.1); eng.sq2.detune.setTargetAtTime(sp * 300 - 150, t, 0.1);
 }
 
 /* ---------- 경주 진행 ---------- */
@@ -883,6 +955,7 @@ function frame() {
         step(player, pin, FIX);
         ais.forEach((k) => { step(k, aiInput(k, FIX), FIX); if (k.spinT <= 0 && aiItem(k)) useItem(k); });
         collide(); itemsTick(FIX);
+        karts.forEach(skidMarks);
       }
     }
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('hMsg').classList.remove('on'); }
@@ -899,4 +972,4 @@ function frame() {
   renderer.render(scene, camera);
 }
 frame();
-window.__kart = { karts, race, player, P, N, LEN, start, step, aiInput, collide, placeGrid, itemsTick, useItem, aiItem, gifts, get eng() { return eng; } };
+window.__kart = { karts, race, player, P, N, LEN, start, step, aiInput, collide, placeGrid, itemsTick, useItem, aiItem, gifts, skidMarks, skidReset, get skidN() { return skidN; }, get eng() { return eng; } };
