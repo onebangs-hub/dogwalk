@@ -332,6 +332,8 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <div class="vet-head">
         <b><?php echo h(setting('vet_name', '멍멍 동물병원')); ?> 상담실</b>
         <span id="vetPts" class="vet-pts"></span>
+        <button type="button" id="vetVoice" class="vet-tts" aria-pressed="true" title="선생님 답을 소리로 읽어 드려요">음성 켜짐</button>
+        <button type="button" id="vetAll" class="vet-tts" title="지금까지의 상담을 처음부터 읽어 드려요">전체 듣기</button>
         <button type="button" id="vetClose" class="btn">나가기</button>
       </div>
       <div class="vet-log" id="vetLog" aria-live="polite"></div>

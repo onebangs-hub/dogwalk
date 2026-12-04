@@ -462,6 +462,14 @@ a.shop-pic { text-decoration: none; cursor: pointer; }
 .vmsg { display: flex; }
 .vmsg .vb { max-width: 86%; padding: 10px 14px; border-radius: 16px; font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .vmsg.doc .vb { background: #fff; border: 1px solid rgba(27, 74, 42, .18); color: #2a2a2a; border-top-left-radius: 4px; }
+.vmsg.doc { align-items: flex-end; gap: 6px; }
+.vsay { flex: none; border: 1px solid rgba(27, 74, 42, .3); background: #fff; color: #1b4a2a; border-radius: 99px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.vsay::before { content: ''; display: inline-block; width: 0; height: 0; margin-right: 5px; border-style: solid; border-width: 4.5px 0 4.5px 7px; border-color: transparent transparent transparent currentColor; vertical-align: 0; }
+.vsay.on { background: #1b4a2a; color: #fff8e6; }
+.vsay.on::before { width: 7px; height: 8px; border: 0; background: currentColor; }
+.vet-tts { flex: none; border: 1px solid rgba(27, 74, 42, .35); background: #fff; color: #1b4a2a; border-radius: 99px; padding: 6px 11px; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.vet-tts.on { background: #e8f3dc; }
+#vetAll.on { background: #1b4a2a; color: #fff8e6; }
 .vmsg.me { justify-content: flex-end; }
 .vmsg.me .vb { background: #1b4a2a; color: #fff8e6; border-top-right-radius: 4px; }
 .vmsg.sys { justify-content: center; }
@@ -480,7 +488,9 @@ a.shop-pic { text-decoration: none; cursor: pointer; }
   .vet-layer { padding: 0; }
   .vet-box { width: 100vw; height: 100%; border-radius: 0; grid-template-columns: 1fr; grid-template-rows: 32% 68%; }
   .vet-doc-tag { bottom: 8px; font-size: 12px; padding: 4px 11px; }
-  .vet-head { padding: 10px 12px; }
+  .vet-head { padding: 10px 12px; gap: 6px; flex-wrap: wrap; }
+  .vet-head b { flex-basis: 100%; font-size: 15px; } .vet-head .vet-pts { margin-right: auto; }
+  .vet-tts { padding: 5px 9px; font-size: 12px; }
   .vet-log { padding: 10px 12px; }
   .vet-chips { padding: 0 12px 6px; flex-wrap: nowrap; overflow-x: auto; }
   .vet-chips button { white-space: nowrap; }
@@ -491,7 +501,7 @@ a.shop-pic { text-decoration: none; cursor: pointer; }
 @media (max-height: 480px) {
   .vet-layer { padding: 0; }
   .vet-box { width: 100vw; height: 100%; border-radius: 0; grid-template-columns: 34% 66%; }
-  .vet-head { padding: 7px 12px; } .vet-log { padding: 8px 12px; gap: 6px; }
+  .vet-head { padding: 7px 12px; flex-wrap: nowrap; } .vet-head b { flex-basis: auto; } .vet-head .vet-pts { display: none; } .vet-log { padding: 8px 12px; gap: 6px; }
   .vet-chips { display: none; } .vet-note { display: none; } .vet-form { padding: 0 12px 8px; }
 }
 /* 휴대폰(세로·가로): 상점·쇼핑몰 화면을 작고 간단하게. 물건은 한 줄 목록(그림 · 이름과 값 · 단추)으로 보여 한눈에 읽힌다 */
