@@ -86,11 +86,23 @@ function kakao_send($uid, $phone, $event, $vars, $force = false)
 /* ---------- 웹 푸시 (VAPID, 내용 없는 신호만 보내고 내용은 기기가 서버에서 받아 간다) ---------- */
 function b64u($bin) { return rtrim(strtr(base64_encode($bin), '+/', '-_'), '='); }
 function push_ready() { return function_exists('openssl_pkey_new') && function_exists('curl_init'); }
+/** 윈도우 서버(AutoSet 등)는 openssl.cnf 를 못 찾으면 열쇠를 만들지 못한다. 쓸 수 있는 설정 파일을 찾아 넘긴다 (없으면 inc/openssl.cnf) */
+function ossl_opts()
+{
+    $c = array(getenv('OPENSSL_CONF'), dirname(PHP_BINARY) . '/extras/ssl/openssl.cnf', PHP_BINDIR . '/extras/ssl/openssl.cnf', dirname(PHP_BINARY) . '/../conf/openssl.cnf', __DIR__ . '/openssl.cnf');
+    foreach ($c as $f) { if ($f && @is_file($f)) { return array('config' => $f); } }
+    return array();
+}
+/** 마지막 openssl 오류 (관리자 화면에 보여 준다) */
+function ossl_error() { $e = ''; while ($m = openssl_error_string()) { $e = $m; } return $e; }
 function vapid_make()
 {
-    $k = @openssl_pkey_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1'));
+    while (openssl_error_string()) { }                          // 지난 오류는 비운다
+    $o = ossl_opts();
+    $k = @openssl_pkey_new($o + array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1', 'private_key_bits' => 2048));
+    if (!$k && $o) { $k = @openssl_pkey_new(array('private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1', 'private_key_bits' => 2048, 'config' => __DIR__ . '/openssl.cnf')); }
     if (!$k) { return false; }
-    openssl_pkey_export($k, $pem);
+    if (!openssl_pkey_export($k, $pem, null, $o) && !openssl_pkey_export($k, $pem, null, array('config' => __DIR__ . '/openssl.cnf'))) { return false; }
     $d = openssl_pkey_get_details($k);
     if (empty($d['ec']['x'])) { return false; }
     $pub = "\x04" . str_pad($d['ec']['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['ec']['y'], 32, "\0", STR_PAD_LEFT);

@@ -1,0 +1,6 @@
+# 도그워크 - 웹 푸시 서버 열쇠를 만들 때 쓰는 최소 openssl 설정 (윈도우 서버에서 PHP 가 openssl.cnf 를 못 찾을 때)
+[ req ]
+default_bits = 2048
+default_md = sha256
+distinguished_name = req_distinguished_name
+[ req_distinguished_name ]

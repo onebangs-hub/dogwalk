@@ -9,9 +9,9 @@ if (is_post()) {
         save_settings_from_post(array('push_enabled' => array('bool'), 'push_subject' => array('text', 120)));
         $ev = array(); foreach ($kinds as $k => $n) { if (isset($_POST['ev_' . $k])) { $ev[] = $k; } }
         set_setting('push_events', implode(',', $ev));
-        if (setting('push_enabled') === '1' && setting('vapid_private') === '') { if (!vapid_make()) { set_setting('push_enabled', '0'); flash('서버 열쇠를 만들지 못했습니다. PHP openssl 확장(EC 지원)을 확인해 주세요.', 'warn'); back('push.php'); } }
+        if (setting('push_enabled') === '1' && setting('vapid_private') === '') { if (!vapid_make()) { set_setting('push_enabled', '0'); flash('서버 열쇠를 만들지 못했습니다. PHP openssl 확장(EC 지원)을 확인해 주세요.' . (($oe = ossl_error()) !== '' ? ' (' . $oe . ')' : '') . (function_exists('openssl_pkey_new') ? '' : ' (openssl 확장이 꺼져 있음)'), 'warn'); back('push.php'); } }
         flash('푸시 설정을 저장했습니다.');
-    } elseif ($act === 'newkey') { q('DELETE FROM dw_push_subs'); q('DELETE FROM dw_push_queue'); flash(vapid_make() ? '서버 열쇠를 새로 만들었습니다. 회원은 알림을 다시 켜야 합니다.' : '서버 열쇠를 만들지 못했습니다.', 'ok'); }
+    } elseif ($act === 'newkey') { q('DELETE FROM dw_push_subs'); q('DELETE FROM dw_push_queue'); $ok = vapid_make(); flash($ok ? '서버 열쇠를 새로 만들었습니다. 회원은 알림을 다시 켜야 합니다.' : '서버 열쇠를 만들지 못했습니다. ' . ossl_error(), $ok ? 'ok' : 'warn'); }
     elseif ($act === 'test') { $n = push_send($me['id'], 'notice', '도그워크 시험 알림', '이 알림이 보이면 푸시가 잘 동작하는 것입니다.', full_url('index.php'), true); flash('내 기기 ' . $n . '대로 시험 알림을 보냈습니다.' . ($n === 0 ? ' 이 계정으로 내 정보 화면에서 [알림 켜기]를 먼저 눌러 주세요.' : ''), $n ? 'ok' : 'warn'); }
     elseif ($act === 'notice') {
         $title = cut(post('title'), 60); $body = cut(post('body'), 200); $to = post('username'); $link = filter_var(post('url'), FILTER_VALIDATE_URL) ? post('url') : full_url('index.php');
