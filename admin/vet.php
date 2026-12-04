@@ -14,6 +14,23 @@ if (is_post()) {
         if (post('vet_key_clear') === '1') { set_setting('vet_key', ''); }
         if (setting('vet_name', '') === '') { set_setting('vet_name', '멍멍 동물병원'); }
         flash('AI 동물병원 설정을 저장했습니다.');
+    } elseif ($act === 'tts_save') {                          // 상담 읽어 주기 설정
+        save_settings_from_post(array('vet_tts_on' => array('bool'), 'vet_tts_auto' => array('bool'), 'vet_tts_rate' => array('int', 70, 140), 'vet_tts_pitch' => array('int', -5, 5),
+            'vet_tts_daily' => array('int', 0, 100000), 'vet_tts_bvoice' => array('text', 80), 'vet_tts_cemotion' => array('int', 0, 2)));
+        $e = post('vet_tts_engine'); if (in_array($e, array('browser', 'google', 'clova'), true)) { set_setting('vet_tts_engine', $e); }
+        $gv = post('vet_tts_gvoice'); if (preg_match('/^ko-KR-[A-Za-z0-9-]{3,40}$/', $gv)) { set_setting('vet_tts_gvoice', $gv); }
+        $cv = post('vet_tts_cvoice'); if (preg_match('/^[a-z_-]{2,30}$/', $cv)) { set_setting('vet_tts_cvoice', $cv); }
+        foreach (array('vet_tts_gkey', 'vet_tts_cid', 'vet_tts_csec') as $kk) { $v = trim(post($kk)); if ($v !== '' && strpos($v, '•') === false) { set_setting($kk, $v); } if (post($kk . '_clear') === '1') { set_setting($kk, ''); } }
+        flash(tts_server_ready() || setting('vet_tts_engine') === 'browser' ? '상담 읽어 주기 설정을 저장했습니다.' : '저장했습니다. 고른 음성 엔진의 열쇠가 없어 지금은 이 기기 음성으로 읽습니다.', tts_server_ready() || setting('vet_tts_engine') === 'browser' ? 'ok' : 'warn');
+        back('vet.php#tts');
+    } elseif ($act === 'tts_preview') {                       // 미리 듣기 (저장하지 않은 값으로)
+        $o = array('engine' => post('vet_tts_engine'), 'rate' => (int)post('vet_tts_rate', 100), 'pitch' => (int)post('vet_tts_pitch', 0), 'emotion' => (int)post('vet_tts_cemotion', 0));
+        $o['voice'] = $o['engine'] === 'google' ? post('vet_tts_gvoice') : post('vet_tts_cvoice');
+        foreach (array('gkey' => 'vet_tts_gkey', 'cid' => 'vet_tts_cid', 'csec' => 'vet_tts_csec') as $ok => $kk) { $v = trim(post($kk)); if ($v !== '' && strpos($v, '•') === false) { $o[$ok] = $v; } }
+        $txt = mb_substr(trim(post('text')), 0, 200); if ($txt === '') { $txt = '안녕하세요, 멍멍 동물병원 수의사예요. 산책 뒤에 발을 핥는 건 흔한 일이에요. 미지근한 물로 씻고 잘 말려 주세요.'; }
+        $r = in_array($o['engine'], array('google', 'clova'), true) ? tts_synth($txt, $o) : array('err' => '이 기기 음성은 브라우저에서 바로 들려 드립니다.');
+        if (isset($r['err'])) { json_out(array('ok' => false, 'msg' => $r['err']), 400); }
+        header('Content-Type: audio/mpeg'); echo $r['mp3']; exit;
     } elseif ($act === 'test') {
         $r = vet_call(array(array('role' => 'user', 'content' => '강아지가 산책 뒤에 물을 많이 마셔요. 괜찮을까요? 한 문장으로만 답해 주세요.')), vet_prompt_default());
         if (isset($r['err'])) { flash('연결 실패: ' . vet_err_text($r), 'err'); }
@@ -69,6 +86,81 @@ admin_head('AI 동물병원', 'vet.php', '코스마다 길가에 동물병원이
   <form method="post" style="margin-top:10px"><?php echo csrf_field(); ?><input type="hidden" name="act" value="test"><button class="b">연결 시험 (짧은 질문 하나 보내기)</button></form>
   <p class="hint">시험 질문과 회원의 상담은 Anthropic 에 요금이 청구됩니다. 질문 하나는 보통 입력 수백~천여 토큰, 출력 수백 토큰입니다.</p>
 </div>
+<?php
+$T = array(); foreach (array('vet_tts_on', 'vet_tts_auto', 'vet_tts_engine', 'vet_tts_rate', 'vet_tts_pitch', 'vet_tts_bvoice', 'vet_tts_daily', 'vet_tts_gkey', 'vet_tts_gvoice', 'vet_tts_cid', 'vet_tts_csec', 'vet_tts_cvoice', 'vet_tts_cemotion') as $k) { $T[$k] = setting($k); }
+$mask = function ($v) { return $v === '' ? '아직 없음' : '지금: ' . mb_substr($v, 0, 4) . '••••' . mb_substr($v, -3); };
+$used = (int)val('SELECT COALESCE(SUM(chars),0) FROM dw_tts_use WHERE day = CURDATE()'); $used30 = (int)val('SELECT COALESCE(SUM(chars),0) FROM dw_tts_use WHERE day > CURDATE() - INTERVAL 30 DAY');
+?>
+<div class="card" id="tts"><h2>상담 읽어 주기 (음성) <small>오늘 서버 음성 <?php echo nf($used); ?>자 · 30일 <?php echo nf($used30); ?>자</small></h2>
+  <form method="post" class="f" autocomplete="off" id="ttsForm"><?php echo csrf_field(); ?><input type="hidden" name="act" value="tts_save">
+    <div class="row">
+      <label class="check"><input type="checkbox" name="vet_tts_on" <?php echo $T['vet_tts_on'] === '1' ? 'checked' : ''; ?>> 상담을 소리로 읽어 주기</label>
+      <label class="check"><input type="checkbox" name="vet_tts_auto" <?php echo $T['vet_tts_auto'] === '1' ? 'checked' : ''; ?>> 처음부터 [음성 켜짐] <small>회원이 끄고 켠 것은 그 기기에 기억됩니다</small></label>
+    </div><div class="row">
+      <label>목소리 엔진<select name="vet_tts_engine" id="ttsEngine">
+        <option value="browser" <?php echo $T['vet_tts_engine'] === 'browser' ? 'selected' : ''; ?>>회원 기기의 음성 (무료, 기기마다 목소리가 다름)</option>
+        <option value="google" <?php echo $T['vet_tts_engine'] === 'google' ? 'selected' : ''; ?>>Google Cloud TTS (가장 자연스러움, 유료)</option>
+        <option value="clova" <?php echo $T['vet_tts_engine'] === 'clova' ? 'selected' : ''; ?>>네이버 CLOVA Voice (한국어 목소리 다양, 유료)</option>
+      </select></label>
+      <label>빠르기 <small><b id="ttsRateV"><?php echo (int)$T['vet_tts_rate']; ?></b>% (100 = 보통)</small><input type="range" name="vet_tts_rate" min="70" max="140" step="5" value="<?php echo (int)$T['vet_tts_rate']; ?>" oninput="ttsRateV.textContent=this.value"></label>
+      <label>높낮이 <small><b id="ttsPitchV"><?php echo (int)$T['vet_tts_pitch']; ?></b> (0 = 보통, Google Chirp3 목소리는 바뀌지 않음)</small><input type="range" name="vet_tts_pitch" min="-5" max="5" step="1" value="<?php echo (int)$T['vet_tts_pitch']; ?>" oninput="ttsPitchV.textContent=this.value"></label>
+    </div>
+    <div class="row tts-eng" data-eng="browser">
+      <label>기기 음성 이름에 들어간 말 <small>비워 두면 자연스러운 목소리를 알아서 고릅니다. 아래 목록은 지금 이 컴퓨터의 한국어 음성입니다 (휴대폰마다 다릅니다)</small><input type="text" name="vet_tts_bvoice" maxlength="80" list="ttsBList" value="<?php echo h($T['vet_tts_bvoice']); ?>" placeholder="예: Google, Yuna, SunHi"><datalist id="ttsBList"></datalist></label>
+    </div>
+    <div class="row tts-eng" data-eng="google">
+      <label>Google API 키 <small><a href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">Cloud Text-to-Speech API</a> 를 켜고 만든 API 키 · <?php echo h($mask($T['vet_tts_gkey'])); ?></small><input type="password" name="vet_tts_gkey" value="" placeholder="AIza..."></label>
+      <label>목소리<select name="vet_tts_gvoice"><?php $hit = false; foreach (tts_voices_google() as $k => $n): $hit = $hit || $k === $T['vet_tts_gvoice']; ?><option value="<?php echo h($k); ?>" <?php echo $k === $T['vet_tts_gvoice'] ? 'selected' : ''; ?>><?php echo h($n); ?></option><?php endforeach; if (!$hit && $T['vet_tts_gvoice'] !== ''): ?><option selected><?php echo h($T['vet_tts_gvoice']); ?></option><?php endif; ?></select></label>
+      <?php if ($T['vet_tts_gkey'] !== ''): ?><label class="check"><input type="checkbox" name="vet_tts_gkey_clear" value="1"> 저장된 키 지우기</label><?php endif; ?>
+    </div>
+    <div class="row tts-eng" data-eng="clova">
+      <label>CLOVA Client ID <small>네이버 클라우드 콘솔 › Application 에서 CLOVA Voice 를 고르고 받은 값 · <?php echo h($mask($T['vet_tts_cid'])); ?></small><input type="password" name="vet_tts_cid" value=""></label>
+      <label>CLOVA Client Secret <small><?php echo h($mask($T['vet_tts_csec'])); ?></small><input type="password" name="vet_tts_csec" value=""></label>
+      <label>목소리<select name="vet_tts_cvoice"><?php foreach (tts_voices_clova() as $k => $n): ?><option value="<?php echo h($k); ?>" <?php echo $k === $T['vet_tts_cvoice'] ? 'selected' : ''; ?>><?php echo h($n); ?></option><?php endforeach; ?></select></label>
+      <label>감정 <small>Pro 목소리 일부와 아라만</small><select name="vet_tts_cemotion"><option value="0" <?php echo $T['vet_tts_cemotion'] === '0' ? 'selected' : ''; ?>>보통</option><option value="2" <?php echo $T['vet_tts_cemotion'] === '2' ? 'selected' : ''; ?>>밝게</option><option value="1" <?php echo $T['vet_tts_cemotion'] === '1' ? 'selected' : ''; ?>>차분하게</option></select></label>
+    </div>
+    <div class="row tts-eng" data-eng="google clova">
+      <label>회원 한 명의 하루 서버 음성 글자 수 <small>넘으면 그날은 기기 음성으로 읽습니다. 0 이면 제한 없음. Google 은 한 번 만든 문장을 저장해 다시 쓰므로 같은 문장은 다시 세지 않습니다</small><input type="number" name="vet_tts_daily" min="0" max="100000" value="<?php echo (int)$T['vet_tts_daily']; ?>"></label>
+    </div>
+    <div class="row"><label>미리 듣기 문장<input type="text" id="ttsText" maxlength="200" value="안녕하세요, 멍멍 동물병원 수의사예요. 산책 뒤에 발을 핥는 건 흔한 일이에요. 미지근한 물로 씻고 잘 말려 주세요."></label></div>
+    <div><button class="b pri">저장</button> <button type="button" class="b" id="ttsPrev">미리 듣기</button> <span class="hint" id="ttsMsg"></span></div>
+  </form>
+  <p class="hint">요금은 고른 회사가 청구합니다. Google 은 Chirp3 HD·Neural2 목소리가 매달 일정 글자까지 무료이고, CLOVA Voice 는 글자 수만큼 청구됩니다. 서버 음성이 안 될 때는 자동으로 회원 기기의 음성으로 읽습니다.</p>
+</div>
+<script>
+(function () {
+  var f = document.getElementById('ttsForm'), eng = document.getElementById('ttsEngine'), msg = document.getElementById('ttsMsg'), audio = null;
+  function paint() { [].forEach.call(f.querySelectorAll('.tts-eng'), function (r) { r.style.display = r.getAttribute('data-eng').split(' ').indexOf(eng.value) >= 0 ? '' : 'none'; }); }
+  eng.addEventListener('change', paint); paint();
+  function fill() {                                           // 이 컴퓨터의 한국어 음성 목록
+    if (!('speechSynthesis' in window)) return;
+    var dl = document.getElementById('ttsBList'); dl.innerHTML = '';
+    speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); }).forEach(function (v) { var o = document.createElement('option'); o.value = v.name; dl.appendChild(o); });
+  }
+  if ('speechSynthesis' in window) { fill(); speechSynthesis.onvoiceschanged = fill; }
+  document.getElementById('ttsPrev').addEventListener('click', function () {
+    var text = document.getElementById('ttsText').value; msg.textContent = '';
+    if (audio) audio.pause();
+    if (eng.value === 'browser') {
+      if (!('speechSynthesis' in window)) { msg.textContent = '이 브라우저는 음성을 지원하지 않습니다.'; return; }
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text), want = f.vet_tts_bvoice.value.trim().toLowerCase();
+      var vs = speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); });
+      u.lang = 'ko-KR'; u.voice = (want && vs.filter(function (v) { return v.name.toLowerCase().indexOf(want) >= 0; })[0]) || vs.filter(function (v) { return /google/i.test(v.name); })[0] || vs[0] || null;
+      u.rate = f.vet_tts_rate.value / 100; u.pitch = 1 + f.vet_tts_pitch.value * 0.08;
+      msg.textContent = u.voice ? '목소리: ' + u.voice.name : '한국어 음성이 없는 기기입니다.';
+      speechSynthesis.speak(u); return;
+    }
+    var fd = new FormData(f); fd.set('act', 'tts_preview'); fd.set('text', text);
+    msg.textContent = '만드는 중…';
+    fetch('vet.php', { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) {
+      if (r.ok && /audio/.test(r.headers.get('content-type') || '')) return r.blob();
+      return r.json().then(function (j) { throw new Error(j.msg || '실패'); });
+    }).then(function (b) { msg.textContent = ''; audio = new Audio(URL.createObjectURL(b)); audio.play(); })
+      .catch(function (e) { msg.textContent = '만들지 못했습니다: ' + e.message; });
+  });
+})();
+</script>
 <div class="toolbar">
   <form method="get"><input type="search" name="user" value="<?php echo h($user); ?>" placeholder="회원 아이디 또는 별명"><button class="b">보기</button></form>
   <form method="post" data-confirm="오래된 상담 기록을 지울까요? 되돌릴 수 없습니다."><?php echo csrf_field(); ?><input type="hidden" name="act" value="purge"><input type="number" name="days" value="<?php echo h($S['vet_keep_days']); ?>" min="0" style="width:80px"> 일 지난 기록 <button class="b">지우기</button></form>

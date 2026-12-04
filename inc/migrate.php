@@ -2,6 +2,7 @@
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
  *  51: 지금 접속한 사람 수 (dw_online: 기기마다 마지막으로 화면을 연 시각)
+ *  56: 동물병원 상담 읽어 주기 - 회원별 하루 서버 음성 글자 수(dw_tts_use)
  *  55: 실제 산책을 더 자세히 - 움직인 시간, 강아지 칼로리, 산책 중 표시(소변·대변·물·쉼), 강아지 몸무게(dw_users.dog_weight)
  *  54: 애견카페 주문 - 탁자에 놓인 음료·빵(dw_presence.food, 쉼표로 이은 메뉴 코드 최대 3개)
  *  53: 맞춤 굿즈 - 강아지 사진으로 옷·가방 만들기 요청 (dw_goods_products 상품, dw_goods_styles 디자인 스타일, dw_goods_orders 요청,
@@ -761,6 +762,12 @@ function dw_migrate($from)
         if (!dw_has_column('dw_real_walks', 'weight')) { db()->exec("ALTER TABLE dw_real_walks ADD COLUMN weight DECIMAL(4,1) NOT NULL DEFAULT 0 AFTER kcal"); }
         if (!dw_has_column('dw_real_walks', 'events')) { db()->exec("ALTER TABLE dw_real_walks ADD COLUMN events TEXT NULL AFTER path"); }
         if (!dw_has_column('dw_users', 'dog_weight')) { db()->exec("ALTER TABLE dw_users ADD COLUMN dog_weight DECIMAL(4,1) NULL"); }
+    }
+    if ($from < 56) {                                  // 상담 읽어 주기: 회원별 하루 서버 음성 사용량
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_tts_use (
+            user_id INT UNSIGNED NOT NULL, day DATE NOT NULL, chars INT UNSIGNED NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, day)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
     set_setting('schema_ver', DW_SCHEMA);
 }

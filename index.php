@@ -71,7 +71,10 @@ $js['vet'] = null;
 if (setting('vet_on', '1') === '1') {
     $js['vet'] = array('name' => setting('vet_name', '멍멍 동물병원'), 'login' => (bool)$u, 'points' => $u ? (int)$u['points'] : 0,
         'cost' => clampi(setting('vet_cost', 10), 0, 100000), 'ready' => setting('vet_key', '') !== '',
-        'model' => asset('assets/models/vet/hospital.glb'), 'doctor' => asset('assets/models/vet/doctor.glb'));
+        'model' => asset('assets/models/vet/hospital.glb'), 'doctor' => asset('assets/models/vet/doctor.glb'),
+        // 상담 읽어 주기: server 면 서버 음성(Google·CLOVA), 아니면 이 기기의 음성. rate 는 %, pitch 는 -5~5
+        'tts' => array('on' => setting('vet_tts_on', '1') === '1', 'auto' => setting('vet_tts_auto', '1') === '1', 'server' => tts_server_ready(),
+            'rate' => clampi(setting('vet_tts_rate', '100'), 70, 140), 'pitch' => clampi(setting('vet_tts_pitch', '0'), -5, 5), 'voice' => setting('vet_tts_bvoice', '')));
 }
 // 옷(조끼) 모양: 강아지마다 몸에 맞춘 모양 파일(assets/models/vest/<강아지 모델 파일 이름>.glb)이 있어야 옷을 입힐 수 있다.
 // 옷 한 벌(무늬 한 장)을 올리면 이 모양 위에 입혀져서 모든 강아지가 입는다

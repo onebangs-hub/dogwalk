@@ -18,7 +18,7 @@ $u = current_user();
 $gid = guest_id();
 $action = get('action', 'list');
 // 이 기기의 계정은 실제로 무언가를 할 때 만든다 (화면만 보고 간 방문은 계정을 만들지 않는다)
-if (!$u && is_post() && in_array($action, array('save', 'dog_name', 'prefs', 'presence', 'cafe_say', 'cafe_order', 'photo', 'shop_buy', 'shop_wear', 'gift_open', 'vet_ask', 'real_save'), true)) {
+if (!$u && is_post() && in_array($action, array('save', 'dog_name', 'prefs', 'presence', 'cafe_say', 'cafe_order', 'vet_tts', 'photo', 'shop_buy', 'shop_wear', 'gift_open', 'vet_ask', 'real_save'), true)) {
     $raw = json_decode(file_get_contents('php://input'), true);
     if ($action === 'save') { $make = is_array($raw) && isset($raw['duration']) && is_numeric($raw['duration']) && $raw['duration'] >= 30; }   // 30초 이상 걸은 산책만
     elseif ($action === 'presence') { $make = is_array($raw) && empty($raw['leave']); csrf_check(); }
@@ -364,6 +364,44 @@ if ($action === 'cafe_order') {                              // 애견카페: �
     $food[] = $id; while (count($food) > 3) { array_shift($food); }
     if ($p) { q('UPDATE dw_presence SET food = ? WHERE user_id = ?', array(implode(',', $food), $u['id'])); }
     json_out(array('ok' => true, 'food' => implode(',', $food), 'price' => $m['price'], 'points' => (int)val('SELECT points FROM dw_users WHERE id = ?', array($u['id']))));
+}
+
+if ($action === 'vet_tts') {                                 // 동물병원 상담 읽어 주기: 서버 음성(mp3). 이 회원의 상담에 나온 문장만 읽는다
+    if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
+    csrf_check();
+    session_write_close();
+    if (!tts_server_ready()) { json_out(array('ok' => false, 'msg' => '서버 음성을 쓰지 않습니다.'), 400); }
+    $in = json_decode(file_get_contents('php://input'), true);
+    $text = is_array($in) && isset($in['text']) && is_string($in['text']) ? trim(preg_replace('/\s+/u', ' ', $in['text'])) : '';
+    $len = mb_strlen($text);
+    if ($len < 1 || $len > 400) { json_out(array('ok' => false, 'msg' => '읽을 글이 올바르지 않습니다.'), 400); }
+    $n = tts_norm($text);
+    $okText = $n === '' || in_array($n, array('선생님', '보호자질문'), true)
+        || (mb_strpos($n, '안녕하세요') === 0 && mb_strpos($n, tts_norm(setting('vet_name', '멍멍 동물병원'))) !== false && $len <= 160);   // 처음 인사
+    if (!$okText) {
+        $all = '';
+        foreach (rows('SELECT question, answer FROM dw_vet_chat WHERE user_id = ? AND created_at > ? ORDER BY id DESC LIMIT 40', array($u['id'], date('Y-m-d H:i:s', time() - 3 * 86400))) as $r) { $all .= tts_norm($r['question']) . '|' . tts_norm($r['answer']) . '|'; }
+        $okText = $n !== '' && mb_strpos($all, $n) !== false;
+    }
+    if (!$okText) { json_out(array('ok' => false, 'msg' => '상담 내용만 읽을 수 있어요.'), 403); }
+    $eng = setting('vet_tts_engine', 'browser');
+    $voice = $eng === 'google' ? setting('vet_tts_gvoice', '') : setting('vet_tts_cvoice', '');
+    $key = sha1($eng . '|' . $voice . '|' . setting('vet_tts_rate', '100') . '|' . setting('vet_tts_pitch', '0') . '|' . setting('vet_tts_cemotion', '0') . '|' . $text);
+    $file = DW_ROOT . '/data/tts/' . substr($key, 0, 2) . '/' . $key . '.mp3';
+    $mp3 = $eng === 'google' && is_file($file) ? file_get_contents($file) : false;        // Google 은 같은 문장을 다시 쓴다 (CLOVA 는 다시 쓰기 금지)
+    if ($mp3 === false) {
+        $cap = (int)setting('vet_tts_daily', '3000');                                   // 회원 한 명이 하루에 서버 음성으로 듣는 글자 수
+        $used = (int)val('SELECT chars FROM dw_tts_use WHERE user_id = ? AND day = CURDATE()', array($u['id']));
+        if ($cap > 0 && $used + $len > $cap) { json_out(array('ok' => false, 'cap' => 1, 'msg' => '오늘 들을 수 있는 만큼 들었어요. 내일 다시 들려 드릴게요.'), 429); }
+        $r = tts_synth($text);
+        if (isset($r['err'])) { json_out(array('ok' => false, 'msg' => '음성을 만들지 못했어요.', 'why' => $u['role'] === 'admin' ? $r['err'] : ''), 502); }
+        $mp3 = $r['mp3'];
+        q('INSERT INTO dw_tts_use (user_id, day, chars) VALUES (?, CURDATE(), ?) ON DUPLICATE KEY UPDATE chars = chars + VALUES(chars)', array($u['id'], $len));
+        if ($eng === 'google') { @mkdir(dirname($file), 0775, true); @file_put_contents($file, $mp3); }
+    }
+    header('Content-Type: audio/mpeg'); header('Content-Length: ' . strlen($mp3)); header('Cache-Control: private, max-age=86400');
+    echo $mp3; exit;
 }
 
 if ($action === 'gift_open') {                               // 산책길 선물 상자 열기 (회원만). 무엇이 나올지는 서버가 정한다: 주로 포인트, 가끔 상점의 옷·악세서리

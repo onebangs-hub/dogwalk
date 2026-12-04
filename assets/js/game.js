@@ -6108,7 +6108,7 @@ function vetOpen() {
   if (game.auto) { game.auto = false; $('btnAuto').classList.remove('on'); $('btnAutoPad').classList.remove('on'); $('btnAuto').textContent = '자동 걷기'; }
   if (!vet.sid) vet.sid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
   show('vetLayer', true);
-  vetPts(); ttsPaint();
+  vetPts(); ttsPaint(); ttsUnlock();
   const log = $('vetLog');
   if (log && !log.children.length) vetSay('doc', '안녕하세요, ' + (VET.name || '동물병원') + ' 수의사예요. ' + (game.name ? game.name + '는 ' : '강아지는 ') + '오늘 어떤가요? 걱정되는 점을 편하게 물어봐 주세요.', true);
   docStart();
@@ -6131,37 +6131,56 @@ function vetPts() {
   const n = $('vetNote');
   if (n) n.textContent = !VET.login ? '화면을 새로 고치면 상담할 수 있어요.' : (VET.cost > 0 ? '질문 하나에 ' + VET.cost + 'P 를 써요. 답을 받지 못하면 돌려드려요.' : '상담은 무료예요.') + ' 응급 상황이면 바로 가까운 동물병원에 가세요.';
 }
-/* ---------- 상담 읽어 주기: 브라우저에 들어 있는 음성(한국어)으로 선생님 답을 소리 내어 읽는다 ----------
+/* ---------- 상담 읽어 주기 ----------
+   관리자 > AI 동물병원 의 설정을 따른다. 서버 음성(Google Cloud TTS · 네이버 CLOVA Voice)을 켜 두면 사람에 가까운 목소리로 읽고,
+   아니면(또는 서버 음성이 안 될 때) 이 기기에 들어 있는 한국어 음성으로 읽는다.
    [음성] 을 켜 두면 새 답이 올 때마다 읽고, 말풍선의 [듣기] 로 하나씩, [전체 듣기] 로 지금까지의 상담을 처음부터 읽는다.
-   읽는 동안 의사 선생님이 말하는 동작을 한다. 끄고 켠 것은 이 기기에 기억한다 */
-const tts = { ok: typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined', on: true, voice: null, el: null, q: [], all: false };
-try { tts.on = localStorage.getItem('dw_vet_voice') !== '0'; } catch (e) { }
+   자연스럽게 들리도록 문장을 잘게 끊지 않고 몇 문장씩 묶어 읽고, 다음 묶음은 미리 받아 둔다 */
+const TTS = (VET && VET.tts) || { on: false };
+const TTS_SILENT = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABgAAAykAWlpaWlpaWlpaWlpaWlpaWnt7e3t7e3t7e3t7e3t7e3t7nJycnJycnJycnJycnJycnL29vb29vb29vb29vb29vb293t7e3t7e3t7e3t7e3t7e3t7/////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQEUQAAAAAAAAMpso/G6AAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=';
+const tts = {
+  web: typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined',
+  server: !!TTS.server, on: true, voice: null, el: null, q: [], all: false, audio: null, url: null, gen: 0, ok: false,
+};
+tts.ok = !!TTS.on && (tts.server || tts.web);
+try { const v = localStorage.getItem('dw_vet_voice'); tts.on = v === null ? TTS.auto !== false : v !== '0'; } catch (e) { tts.on = TTS.auto !== false; }
 function ttsVoice() {
-  if (!tts.ok) return null;
+  if (!tts.web) return null;
   const vs = speechSynthesis.getVoices().filter((v) => /^ko/i.test(v.lang));
   if (!vs.length) return null;
-  const pref = [/google/i, /yuna|sunhi|heami|injoon|hyunsu|seoyeon/i, /natural|online/i];   // 더 자연스러운 목소리부터
+  const want = String(TTS.voice || '').trim().toLowerCase();
+  if (want) { const v = vs.find((x) => x.name.toLowerCase().indexOf(want) >= 0); if (v) return v; }   // 관리자가 고른 목소리
+  const pref = [/google/i, /yuna|sunhi|heami|injoon|hyunsu|seoyeon/i, /natural|online/i];            // 더 자연스러운 목소리부터
   for (const re of pref) { const v = vs.find((x) => re.test(x.name)); if (v) return v; }
   return vs.find((v) => v.localService) || vs[0];
 }
-if (tts.ok) { tts.voice = ttsVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { tts.voice = ttsVoice(); }); }
-/* 읽기 좋게: 마크다운 기호·이모지·주소를 빼고, 문장 단위로 잘라 둔다 (긴 글을 한 번에 넘기면 중간에 끊기는 브라우저가 있다) */
-function ttsChunks(text) {
+if (tts.web) { tts.voice = ttsVoice(); if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { tts.voice = ttsVoice(); }); }
+/* 읽기 좋게: 마크다운 기호·이모지·주소를 빼고, 문장을 max 글자 안쪽으로 묶는다 */
+function ttsChunks(text, max) {
   const t = String(text || '')
     .replace(/https?:\/\/\S+/g, '').replace(/[*_`~]+/g, '').replace(/[#>|]+/g, ' ').replace(/^\s*[-•·]\s*/gm, '')
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').replace(/\(\s*\)/g, '').replace(/[ \t]+/g, ' ').trim();
-  const out = [];
+  const sents = [];
   t.split(/(?<=[.!?。…])\s+|\n+/).forEach((s) => {
     s = s.trim(); if (!s) return;
-    while (s.length > 160) { let k = s.lastIndexOf(',', 160); if (k < 60) k = s.lastIndexOf(' ', 160); if (k < 60) k = 160; out.push(s.slice(0, k + 1)); s = s.slice(k + 1).trim(); }
-    if (s) out.push(s);
+    while (s.length > max) { let k = s.lastIndexOf(',', max); if (k < max * 0.4) k = s.lastIndexOf(' ', max); if (k < max * 0.4) k = max; sents.push(s.slice(0, k + 1).trim()); s = s.slice(k + 1).trim(); }
+    if (s) sents.push(/[.!?…]$/.test(s) ? s : s + '.');           // 줄 끝에 마침표가 없으면 붙여 쉬어 읽게
   });
+  const out = []; let cur = '';
+  sents.forEach((s) => { if (cur && cur.length + s.length + 1 > max) { out.push(cur); cur = s; } else cur = cur ? cur + ' ' + s : s; });
+  if (cur) out.push(cur);
   return out;
 }
+function ttsUnlock() {                                           // 휴대폰(특히 아이폰)은 손가락으로 누른 순간에 한 번 소리를 내 두어야 뒤에 오는 음성을 틀 수 있다
+  if (!tts.server) return;
+  if (!tts.audio) tts.audio = new Audio();
+  if (tts.audio.src) return;
+  try { tts.audio.src = TTS_SILENT; const p = tts.audio.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
+}
 function ttsStop() {
-  if (!tts.ok) return;
-  tts.q = []; tts.all = false;
-  try { speechSynthesis.cancel(); } catch (e) { }
+  tts.gen++; tts.q = []; tts.all = false;
+  if (tts.web) { try { speechSynthesis.cancel(); } catch (e) { } }
+  if (tts.audio) { try { tts.audio.pause(); } catch (e) { } }
   ttsMark(null); vet.talkUntil = 0;
 }
 function ttsMark(el) {                                           // 읽고 있는 말풍선의 [듣기] 를 [멈춤] 으로
@@ -6174,24 +6193,53 @@ function ttsMark(el) {                                           // 읽고 있�
 function ttsPlay(items, all) {
   if (!tts.ok) return;
   ttsStop(); tts.all = !!all;
-  items.forEach((it) => { if (it.lead) tts.q.push({ el: it.el, s: it.lead, lead: 1 }); ttsChunks(it.text).forEach((s) => tts.q.push({ el: it.el, s })); });
+  const max = tts.server ? 280 : 150;
+  items.forEach((it) => { if (it.lead) tts.q.push({ el: it.el, s: it.lead, lead: 1 }); ttsChunks(it.text, max).forEach((s) => tts.q.push({ el: it.el, s })); });
   ttsNext();
 }
+function ttsFetch(it) {                                          // 서버 음성 받기 (한 번만)
+  if (!it.p) {
+    it.p = fetch(CFG.api + '?action=vet_tts', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': CFG.csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify({ text: it.s }) })
+      .then((r) => {                                           // 한 번 막히면(키·요금·하루 한도) 이번에는 이 기기 음성으로
+        if (r.ok && /audio/.test(r.headers.get('content-type') || '')) return r.blob();
+        return r.json().catch(() => ({})).then((j) => { if (r.status !== 403) tts.server = false; if (j && j.why) console.warn('[vet_tts]', j.why); throw new Error(j && j.msg || 'tts'); });
+      });
+    it.p.catch((e) => { if (e instanceof TypeError) tts.server = false; });   // 연결이 끊겨도 이 기기 음성으로
+  }
+  return it.p;
+}
 function ttsNext() {
-  const it = tts.q.shift();
-  if (!it) { ttsMark(null); tts.all = false; ttsMark(null); vet.talkUntil = 0; return; }
+  const it = tts.q.shift(), gen = tts.gen;
+  if (!it) { tts.all = false; ttsMark(null); vet.talkUntil = 0; return; }
+  const done = () => { if (gen !== tts.gen) return; vet.talkUntil = performance.now() + 150; ttsNext(); };
+  const start = () => { ttsMark(it.el); vet.talkUntil = Infinity; };
+  if (tts.server && !it.web) {
+    if (tts.q[0]) ttsFetch(tts.q[0]);                           // 다음 묶음을 미리 받아 두면 사이가 끊기지 않는다
+    ttsFetch(it).then((blob) => {
+      if (gen !== tts.gen) return;
+      if (!tts.audio) tts.audio = new Audio();
+      if (tts.url) URL.revokeObjectURL(tts.url);
+      tts.url = URL.createObjectURL(blob);
+      const a = tts.audio; a.onended = done; a.onerror = () => { it.web = 1; tts.q.unshift(it); done(); };
+      a.src = tts.url; start();
+      const p = a.play(); if (p && p.catch) p.catch(() => { it.web = 1; tts.q.unshift(it); done(); });
+    }).catch(() => { if (gen !== tts.gen) return; it.web = 1; tts.q.unshift(it); ttsNext(); });   // 서버 음성이 안 되면 이 기기 음성으로
+    return;
+  }
+  if (!tts.web) { done(); return; }
   const u = new SpeechSynthesisUtterance(it.s);
   u.lang = 'ko-KR'; if (tts.voice) u.voice = tts.voice;
-  u.rate = it.lead ? 1.05 : 1.0; u.pitch = 1.0; u.volume = 1;
-  u.onstart = () => { ttsMark(it.el); vet.talkUntil = Infinity; };
-  u.onend = u.onerror = () => { vet.talkUntil = performance.now() + 150; ttsNext(); };
+  u.rate = (TTS.rate || 100) / 100 * (it.lead ? 1.05 : 1); u.pitch = Math.max(0.5, Math.min(1.5, 1 + (TTS.pitch || 0) * 0.08)); u.volume = 1;
+  u.onstart = start; u.onend = u.onerror = done;
   speechSynthesis.speak(u);
 }
 function ttsSayEl(el) {                                          // 말풍선 하나 읽기 / 읽는 중이면 멈춤
+  ttsUnlock();
   if (tts.el === el && !tts.all) { ttsStop(); return; }
   ttsPlay([{ el, text: el.dataset.say }]);
 }
 function ttsAll() {                                              // 지금까지의 상담을 처음부터
+  ttsUnlock();
   if (tts.all) { ttsStop(); return; }
   const items = [];
   document.querySelectorAll('#vetLog .vmsg').forEach((el) => {
@@ -6202,7 +6250,7 @@ function ttsAll() {                                              // 지금까지
   ttsPlay(items, true);
 }
 function ttsToggle() {
-  tts.on = !tts.on;
+  tts.on = !tts.on; ttsUnlock();
   try { localStorage.setItem('dw_vet_voice', tts.on ? '1' : '0'); } catch (e) { }
   if (!tts.on) ttsStop();
   ttsPaint();
@@ -6245,6 +6293,7 @@ function vetAsk(q) {
   if (!q || vet.busy) return;
   if (!VET.login) { vetSay('sys', '화면을 새로 고치면 상담할 수 있어요.'); return; }
   vet.busy = true; vet.think = true;
+  ttsUnlock(); if (tts.el) ttsStop();                          // 보내기를 누른 순간: 읽던 것은 멈추고, 답을 소리로 틀 준비
   vetSay('me', q);
   const wait = vetSay('sys', '선생님이 생각하고 있어요…');
   const inp = $('vetQ'); if (inp) inp.value = '';

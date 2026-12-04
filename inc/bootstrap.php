@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 55);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 56);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -182,6 +182,8 @@ function settings_defaults()
         // AI 동물병원: 코스마다 길가의 병원 건물. 들어가면 의사 캐릭터와 AI(Claude) 상담. 질문 하나에 포인트를 쓴다
         'vet_on' => '1', 'vet_name' => '멍멍 동물병원', 'vet_cost' => '10', 'vet_daily' => '30', 'vet_key' => '', 'vet_model' => 'claude-sonnet-5-5',
         'vet_endpoint' => 'https://api.anthropic.com/v1/messages', 'vet_keep_days' => '90', 'vet_prompt' => '',
+        'vet_tts_on' => '1', 'vet_tts_auto' => '1', 'vet_tts_engine' => 'browser', 'vet_tts_rate' => '100', 'vet_tts_pitch' => '0', 'vet_tts_bvoice' => '', 'vet_tts_daily' => '3000',
+        'vet_tts_gkey' => '', 'vet_tts_gvoice' => 'ko-KR-Chirp3-HD-Leda', 'vet_tts_cid' => '', 'vet_tts_csec' => '', 'vet_tts_cvoice' => 'vyuna', 'vet_tts_cemotion' => '0',
         // 산책이야기: 칠판 입간판에 붙이는 쪽지. 붙기 전에 AI(동물병원과 같은 API 키)가 심사한다. story_model 을 비우면 동물병원과 같은 모델
         'story_on' => '1', 'story_name' => '산책이야기', 'story_daily' => '5', 'story_len' => '200', 'story_log_days' => '30', 'story_prompt' => '', 'story_model' => '',
         'mall_name' => '쇼핑몰', 'mall_url' => '', 'mall_note' => '실제 쇼핑몰 상품이에요. 마음에 드는 상품은 [사러 가기] 를 눌러 쇼핑몰에서 구매하세요.',
@@ -433,6 +435,70 @@ function vet_prompt_default()
         . "- 반려동물과 관계없는 질문에는 동물병원 상담만 할 수 있다고 정중히 말합니다.";
 }
 /** Claude API 에 묻는다. $msgs = [['role'=>'user'|'assistant','content'=>문자열], ...]. 성공하면 ['text'=>, 'in'=>, 'out'=>], 실패하면 ['err'=>] */
+/* ---------- 동물병원 상담 읽어 주기: 서버 음성(Google Cloud TTS · 네이버 CLOVA Voice) ----------
+   관리자 > AI 동물병원 에서 고른 엔진과 목소리로 mp3 를 만든다. Google 은 같은 문장을 data/tts 에 저장해 다시 쓰고(요금 절약),
+   CLOVA 는 받은 음성을 저장해 다시 쓰는 것을 허용하지 않으므로 매번 만든다 */
+function tts_voices_google()
+{
+    return array('ko-KR-Chirp3-HD-Leda' => 'Leda · 여성 (Chirp3 HD, 가장 자연스러움)', 'ko-KR-Chirp3-HD-Aoede' => 'Aoede · 여성 (Chirp3 HD)', 'ko-KR-Chirp3-HD-Kore' => 'Kore · 여성 (Chirp3 HD)',
+        'ko-KR-Chirp3-HD-Zephyr' => 'Zephyr · 여성 (Chirp3 HD)', 'ko-KR-Chirp3-HD-Sulafat' => 'Sulafat · 여성 (Chirp3 HD)', 'ko-KR-Chirp3-HD-Vindemiatrix' => 'Vindemiatrix · 여성 (Chirp3 HD)',
+        'ko-KR-Chirp3-HD-Charon' => 'Charon · 남성 (Chirp3 HD)', 'ko-KR-Chirp3-HD-Puck' => 'Puck · 남성 (Chirp3 HD)', 'ko-KR-Chirp3-HD-Orus' => 'Orus · 남성 (Chirp3 HD)',
+        'ko-KR-Chirp3-HD-Umbriel' => 'Umbriel · 남성 (Chirp3 HD)', 'ko-KR-Neural2-A' => 'Neural2-A · 여성', 'ko-KR-Neural2-B' => 'Neural2-B · 여성', 'ko-KR-Neural2-C' => 'Neural2-C · 남성',
+        'ko-KR-Wavenet-A' => 'Wavenet-A · 여성', 'ko-KR-Wavenet-C' => 'Wavenet-C · 남성');
+}
+function tts_voices_clova()
+{
+    return array('vyuna' => '유나(Pro) · 여성', 'vara' => '아라(Pro) · 여성', 'vgoeun' => '고은(Pro) · 여성', 'vmikyung' => '미경(Pro) · 여성', 'vhyeri' => '혜리(Pro) · 여성', 'vdain' => '다인(Pro) · 여성',
+        'vdaeseong' => '대성(Pro) · 남성', 'vian' => '이안(Pro) · 남성', 'vdonghyun' => '동현(Pro) · 남성', 'nara' => '아라 · 여성', 'nminseo' => '민서 · 여성', 'njiyun' => '지윤 · 여성',
+        'nsunhee' => '선희 · 여성', 'nkyuwon' => '규원 · 남성', 'njinho' => '진호 · 남성', 'nwoosik' => '우식 · 남성');
+}
+/** 서버 음성을 쓸 수 있는가 (엔진을 골랐고 열쇠가 있다) */
+function tts_server_ready()
+{
+    if (setting('vet_tts_on', '1') !== '1' || !function_exists('curl_init')) { return false; }
+    $e = setting('vet_tts_engine', 'browser');
+    if ($e === 'google') { return setting('vet_tts_gkey', '') !== ''; }
+    if ($e === 'clova') { return setting('vet_tts_cid', '') !== '' && setting('vet_tts_csec', '') !== ''; }
+    return false;
+}
+/** 글자만 남긴다 (읽을 문장이 상담 기록에 있는지 견줄 때) */
+function tts_norm($s) { return preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower((string)$s)); }
+/** 문장 하나를 mp3 로. 돌려주는 값: array('mp3' => 바이트) 또는 array('err' => 까닭) */
+function tts_synth($text, $o = array())
+{
+    $e = isset($o['engine']) ? $o['engine'] : setting('vet_tts_engine', 'browser');
+    $rate = max(70, min(140, (int)(isset($o['rate']) ? $o['rate'] : setting('vet_tts_rate', '100'))));
+    $pitch = max(-5, min(5, (int)(isset($o['pitch']) ? $o['pitch'] : setting('vet_tts_pitch', '0'))));
+    $ca = DW_ROOT . '/inc/cacert.pem';
+    if ($e === 'google') {
+        $voice = isset($o['voice']) ? $o['voice'] : setting('vet_tts_gvoice', 'ko-KR-Chirp3-HD-Leda');
+        $cfg = array('audioEncoding' => 'MP3', 'speakingRate' => round($rate / 100, 2));
+        if (strpos($voice, 'Chirp') === false) { $cfg['pitch'] = $pitch * 2; }          // Chirp3 HD 는 높낮이 조절을 받지 않는다
+        $body = json_encode(array('input' => array('text' => $text), 'voice' => array('languageCode' => 'ko-KR', 'name' => $voice), 'audioConfig' => $cfg), JSON_UNESCAPED_UNICODE);
+        $ch = curl_init('https://texttospeech.googleapis.com/v1/text:synthesize?key=' . rawurlencode(!empty($o['gkey']) ? $o['gkey'] : setting('vet_tts_gkey', '')));
+        $opt = array(CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => array('Content-Type: application/json'));
+    } elseif ($e === 'clova') {
+        $voice = isset($o['voice']) ? $o['voice'] : setting('vet_tts_cvoice', 'vyuna');
+        $f = array('speaker' => $voice, 'text' => $text, 'format' => 'mp3', 'volume' => 0, 'speed' => max(-5, min(5, (int)round((100 - $rate) / 10))), 'pitch' => $pitch);
+        $emo = (int)(isset($o['emotion']) ? $o['emotion'] : setting('vet_tts_cemotion', '0'));
+        if ($emo > 0 && in_array($voice, array('nara', 'vara', 'vmikyung', 'vdain', 'vyuna', 'vgoeun', 'vdaeseong'), true)) { $f['emotion'] = min(2, $emo); }   // 0 보통, 1 슬픔, 2 기쁨
+        $ch = curl_init('https://naveropenapi.apigw.ntruss.com/tts-premium/v1/tts');
+        $opt = array(CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($f), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_HTTPHEADER => array('Content-Type: application/x-www-form-urlencoded', 'X-NCP-APIGW-API-KEY-ID: ' . (!empty($o['cid']) ? $o['cid'] : setting('vet_tts_cid', '')), 'X-NCP-APIGW-API-KEY: ' . (!empty($o['csec']) ? $o['csec'] : setting('vet_tts_csec', ''))));
+    } else { return array('err' => 'browser'); }
+    if (is_file($ca)) { $opt[CURLOPT_CAINFO] = $ca; }
+    curl_setopt_array($ch, $opt);
+    $res = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch); curl_close($ch);
+    if ($res === false) { return array('err' => 'net: ' . $cerr); }
+    if ($e === 'google') {
+        $j = json_decode($res, true);
+        if ($code !== 200 || empty($j['audioContent'])) { return array('err' => 'Google ' . $code . ': ' . (isset($j['error']['message']) ? $j['error']['message'] : substr($res, 0, 160))); }
+        return array('mp3' => base64_decode($j['audioContent']));
+    }
+    if ($code !== 200 || strlen($res) < 200) { $j = json_decode($res, true); return array('err' => 'CLOVA ' . $code . ': ' . (isset($j['error']['message']) ? $j['error']['message'] : substr((string)$res, 0, 160))); }
+    return array('mp3' => $res);
+}
+
 function vet_call($msgs, $system, $model = '')
 {
     $key = setting('vet_key', '');
