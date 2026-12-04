@@ -5103,7 +5103,7 @@ $('hint').addEventListener('click', () => { doAction(); actMenu(false); });
 $('btnCafeGo').addEventListener('click', () => { doAction(); actMenu(false); });
 $('tricks').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'hint') { if (b.getAttribute('data-act') === 'water') giveWater(); else doTrick(b.getAttribute('data-trick')); actMenu(false); } });
 $('btnStart').addEventListener('click', startWalk);
-$('btnStartNav').addEventListener('click', startWalk);
+if ($('btnStartNav')) $('btnStartNav').addEventListener('click', startWalk);   // 위쪽 메뉴의 [산책 시작]은 뺐다 (가운데 [산책 시작]만 쓴다)
 const btnSat = $('btnStartSat'); if (btnSat) btnSat.addEventListener('click', startWalk);     // 동그란 시작 버튼 (비회원 표지에만 있다)
 $('btnShot').addEventListener('click', takePhoto);
 if (shop.on && $('shopLayer')) {                            // 애견상점 화면

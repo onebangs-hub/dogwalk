@@ -376,7 +376,6 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <button type="button" id="btnInstallNav" class="navlink hidden">앱 설치</button>
       <button type="button" id="btnPushNav" class="navlink hidden js-push">알림 켜기</button>
       <span class="nav-online hidden" id="navOnline"></span>
-      <button type="button" id="btnStartNav" class="btn btn-primary sm">산책 시작</button>
     </nav>
   </header>
 
