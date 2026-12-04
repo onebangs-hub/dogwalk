@@ -2,6 +2,7 @@
 /**
  * 도그워크(DogWalk) - DB 구조 올리기. 파일을 덮어쓴 뒤 첫 접속 때 한 번 자동으로 실행된다.
  *  51: 지금 접속한 사람 수 (dw_online: 기기마다 마지막으로 화면을 연 시각)
+ *  57: 게임장 - 게임 기록(dw_game_scores)
  *  56: 동물병원 상담 읽어 주기 - 회원별 하루 서버 음성 글자 수(dw_tts_use)
  *  55: 실제 산책을 더 자세히 - 움직인 시간, 강아지 칼로리, 산책 중 표시(소변·대변·물·쉼), 강아지 몸무게(dw_users.dog_weight)
  *  54: 애견카페 주문 - 탁자에 놓인 음료·빵(dw_presence.food, 쉼표로 이은 메뉴 코드 최대 3개)
@@ -767,6 +768,14 @@ function dw_migrate($from)
         db()->exec("CREATE TABLE IF NOT EXISTS dw_tts_use (
             user_id INT UNSIGNED NOT NULL, day DATE NOT NULL, chars INT UNSIGNED NOT NULL DEFAULT 0,
             PRIMARY KEY (user_id, day)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
+    if ($from < 57) {                                  // 게임장 기록
+        db()->exec("CREATE TABLE IF NOT EXISTS dw_game_scores (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            game VARCHAR(20) NOT NULL, user_id INT UNSIGNED NOT NULL, ms INT UNSIGNED NOT NULL, best_lap INT UNSIGNED NOT NULL DEFAULT 0,
+            place TINYINT UNSIGNED NOT NULL DEFAULT 0, created_at DATETIME NOT NULL,
+            KEY ix_game (game, ms), KEY ix_user (user_id, game)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     }
     set_setting('schema_ver', DW_SCHEMA);

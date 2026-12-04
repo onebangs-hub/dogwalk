@@ -374,6 +374,7 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
       <a href="photos.php" class="navlink opt">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="story.php" class="navlink opt"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
       <?php if (setting('goods_on', '1') === '1'): ?><a href="goods.php" class="navlink opt"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>
+      <?php if (setting('arcade_on', '1') === '1'): ?><a href="arcade.php" class="navlink arc">게임장</a><?php endif; ?>
       <a href="mypage.php" class="navlink me"><?php echo h($u['nickname']); ?> · <?php echo nf($u['points']); ?>P</a>
       <?php if ($u['role'] === 'admin'): ?><a href="admin/" class="navlink opt">관리자</a>
       <form method="post" action="logout.php" class="nav-logout"><?php echo csrf_field(); ?><button type="submit" class="navlink">관리자 나가기</button></form><?php endif; ?>
@@ -458,6 +459,14 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
     <a class="real-cta" href="<?php echo h(url('walk.php')); ?>">
       <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.2-5.4 6.2-10.4a6.2 6.2 0 0 0-12.4 0C5.8 15.6 12 21 12 21z"/><circle cx="12" cy="10.4" r="2.3"/></svg></i>
       <em><b>밖으로 산책 가기</b><span>밖에서 걸은 길 · 거리 · 강아지 칼로리를 남겨요</span></em>
+      <svg class="arr" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg>
+    </a>
+    <?php endif; ?>
+    <?php if (setting('arcade_on', '1') === '1'): ?>
+    <!-- 휴대폰에서만 보이는 칸: 게임장 -->
+    <a class="real-cta arc-cta" href="arcade.php">
+      <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18l-2-5h-6l-2-3H7l-1 3H5z"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg></i>
+      <em><b>게임장 · 멍멍 카트</b><span>내 캐릭터와 강아지로 카트 경주</span></em>
       <svg class="arr" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4l6 6-6 6"/></svg>
     </a>
     <?php endif; ?>
@@ -568,6 +577,12 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
         <article class="feat">
           <h3><a href="goods.php" style="color:inherit"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a></h3>
           <p>우리 강아지 사진을 올리면 디자이너와 시안을 주고받으며 티셔츠·맨투맨·에코백으로 만들어 집까지 보내 드립니다.</p>
+        </article>
+        <?php endif; ?>
+        <?php if (setting('arcade_on', '1') === '1'): ?>
+        <article class="feat">
+          <h3><a href="arcade.php" style="color:inherit">게임장 · 멍멍 카트</a></h3>
+          <p>내 캐릭터와 강아지가 카트를 타고 한강 공원 서킷을 달립니다. 드리프트로 부스터를 모으고, 기록은 순위표에 올라갑니다.</p>
         </article>
         <?php endif; ?>
         <article class="feat">

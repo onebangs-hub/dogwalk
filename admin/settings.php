@@ -31,6 +31,9 @@ if (is_post()) {
         save_settings_from_post(array('seo_url' => array('text', 100), 'seo_title' => array('text', 70), 'seo_desc' => array('text', 200), 'seo_keywords' => array('text', 300),
             'google_verify' => array('text', 100), 'naver_verify' => array('text', 100)));
         flash('검색 노출 설정을 저장했습니다.');
+    } elseif ($act === 'arcade') {
+        save_settings_from_post(array('arcade_on' => array('bool'), 'game_pts' => array('int', 0, 10000), 'game_pts_daily' => array('int', 0, 100)));
+        flash('게임장 설정을 저장했습니다.');
     } elseif ($act === 'npc') {
         save_settings_from_post(array('npc_count' => array('int', 0, 60)));
         flash('가상 보호자 수를 저장했습니다.');
@@ -82,6 +85,16 @@ $in = function ($k, $label, $hint = '', $max = 200) use ($S) { echo '<label>' . 
     <div class="row"><?php $in('google_verify', '구글 소유 확인 코드', 'Search Console &gt; HTML 태그의 content 값', 100); $in('naver_verify', '네이버 소유 확인 코드', '서치어드바이저 &gt; HTML 태그의 content 값', 100); ?></div>
     <p class="hint">메타태그를 통째로 붙여 넣어도 코드만 골라 저장합니다. 사이트맵: <a href="<?php echo h(url('sitemap.xml')); ?>" target="_blank">sitemap.xml</a> · <a href="<?php echo h(url('robots.txt')); ?>" target="_blank">robots.txt</a></p>
     <div><button class="b pri">저장</button></div></form></div>
+<div class="card"><h2>게임장 <small class="hint">arcade.php · 순위표와 완주 포인트</small></h2>
+  <form method="post" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="arcade">
+    <div class="row">
+      <label class="check"><input type="checkbox" name="arcade_on" <?php echo setting('arcade_on', '1') === '1' ? 'checked' : ''; ?>> 게임장 열기</label>
+      <label>완주 포인트<input type="number" name="game_pts" min="0" max="10000" value="<?php echo (int)setting('game_pts', '10'); ?>"></label>
+      <label>하루에 포인트를 받는 횟수<input type="number" name="game_pts_daily" min="0" max="100" value="<?php echo (int)setting('game_pts_daily', '3'); ?>"></label>
+    </div>
+    <button class="b pri">저장</button>
+  </form>
+</div>
 <div class="card"><h2>사업자 정보 <small class="hint">화면 아래에 표시 (상호를 비우면 숨김)</small></h2>
   <form method="post" class="f"><?php echo csrf_field(); ?><input type="hidden" name="act" value="company">
     <div class="row"><?php $in('company_name', '상호', '', 60); $in('company_ceo', '대표', '', 30); ?></div>

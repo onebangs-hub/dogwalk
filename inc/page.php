@@ -15,6 +15,7 @@ function page_head($title, $page = '')
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo h($title); ?> · <?php echo h(setting('site_title')); ?></title>
 <?php $seoPub = array('story' => array('story.php', '강아지와 산책하며 있었던 일을 쪽지로 붙이는 ' . setting('site_title') . '의 산책이야기 칠판. 다른 보호자들의 산책 이야기를 읽어 보세요.'),
+    'arcade' => array('arcade.php', '강아지 산책 게임 도그워크의 게임장. 내 캐릭터와 강아지가 카트를 타고 한강 공원 서킷을 달리는 멍멍 카트를 웹브라우저에서 바로 즐겨 보세요.'),
     'goods' => array('goods.php', '우리 강아지 사진으로 만드는 맞춤 티셔츠·맨투맨·후드티·에코백. 디자이너와 시안을 주고받으며 원하는 스타일로 만들어 집까지 보내 드려요.'));
 $pub = isset($seoPub[$page]) && !get('id');
 echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] : '', $pub ? $seoPub[$page][0] : '', $pub); ?>
@@ -35,6 +36,7 @@ echo seo_head($title . ' · ' . setting('site_title'), $pub ? $seoPub[$page][1] 
       <a href="<?php echo h(url('photos.php')); ?>">사진첩</a>
       <?php if (setting('story_on', '1') === '1'): ?><a href="<?php echo h(url('story.php')); ?>"><?php echo h(setting('story_name', '산책이야기')); ?></a><?php endif; ?>
       <?php if (setting('goods_on', '1') === '1'): ?><a href="<?php echo h(url('goods.php')); ?>"><?php echo h(setting('goods_name', '맞춤 굿즈')); ?></a><?php endif; ?>
+      <?php if (setting('arcade_on', '1') === '1'): ?><a href="<?php echo h(url('arcade.php')); ?>">게임장</a><?php endif; ?>
       <a href="<?php echo h(url('mypage.php')); ?>"><?php echo h($u['nickname']); ?> · <b><?php echo nf($u['points']); ?>P</b></a>
       <?php if ($u['role'] === 'admin'): ?><a href="<?php echo h(url('admin/')); ?>">관리자</a>
       <form method="post" action="<?php echo h(url('logout.php')); ?>" class="inline"><?php echo csrf_field(); ?><button type="submit" class="linkbtn">관리자 나가기</button></form><?php endif; ?>

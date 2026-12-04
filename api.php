@@ -18,7 +18,7 @@ $u = current_user();
 $gid = guest_id();
 $action = get('action', 'list');
 // 이 기기의 계정은 실제로 무언가를 할 때 만든다 (화면만 보고 간 방문은 계정을 만들지 않는다)
-if (!$u && is_post() && in_array($action, array('save', 'dog_name', 'prefs', 'presence', 'cafe_say', 'cafe_order', 'vet_tts', 'photo', 'shop_buy', 'shop_wear', 'gift_open', 'vet_ask', 'real_save'), true)) {
+if (!$u && is_post() && in_array($action, array('save', 'dog_name', 'prefs', 'presence', 'cafe_say', 'cafe_order', 'vet_tts', 'game_score', 'photo', 'shop_buy', 'shop_wear', 'gift_open', 'vet_ask', 'real_save'), true)) {
     $raw = json_decode(file_get_contents('php://input'), true);
     if ($action === 'save') { $make = is_array($raw) && isset($raw['duration']) && is_numeric($raw['duration']) && $raw['duration'] >= 30; }   // 30초 이상 걸은 산책만
     elseif ($action === 'presence') { $make = is_array($raw) && empty($raw['leave']); csrf_check(); }
@@ -402,6 +402,28 @@ if ($action === 'vet_tts') {                                 // 동물병원 상
     }
     header('Content-Type: audio/mpeg'); header('Content-Length: ' . strlen($mp3)); header('Cache-Control: private, max-age=86400');
     echo $mp3; exit;
+}
+
+if ($action === 'game_score') {                              // 게임장: 완주 기록 (가장 좋은 기록은 순위표에, 완주하면 하루 몇 번까지 포인트)
+    if (!is_post()) { json_out(array('ok' => false, 'msg' => 'POST 요청만 가능합니다.'), 405); }
+    if (!$u) { json_out(array('ok' => false, 'msg' => '화면을 새로 고친 뒤 다시 시도해 주세요.'), 401); }
+    csrf_check();
+    session_write_close();
+    if (setting('arcade_on', '1') !== '1') { json_out(array('ok' => false, 'msg' => '지금은 게임장을 열지 않았어요.'), 403); }
+    $in = json_decode(file_get_contents('php://input'), true);
+    $games = arcade_games(); $g = is_array($in) && isset($in['game']) && is_string($in['game']) ? $in['game'] : '';
+    if (!isset($games[$g]) || empty($games[$g]['ready'])) { json_out(array('ok' => false, 'msg' => '게임을 찾지 못했어요.'), 404); }
+    $ms = num_in($in, 'ms', 0, 3600000); $lap = num_in($in, 'best_lap', 0, 3600000); $place = num_in($in, 'place', 1, 8);
+    if ($ms < $games[$g]['min_ms'] || ($lap && $lap * $games[$g]['laps'] > $ms + 1000)) { json_out(array('ok' => false, 'msg' => '기록이 올바르지 않습니다.'), 400); }
+    $prev = (int)val('SELECT MIN(ms) FROM dw_game_scores WHERE game = ? AND user_id = ?', array($g, $u['id']));
+    q('INSERT INTO dw_game_scores (game, user_id, ms, best_lap, place, created_at) VALUES (?, ?, ?, ?, ?, ?)', array($g, $u['id'], $ms, $lap, $place, now()));
+    $best = $prev ? min($prev, $ms) : $ms;
+    $rank = 1 + (int)val('SELECT COUNT(*) FROM (SELECT user_id, MIN(ms) m FROM dw_game_scores WHERE game = ? GROUP BY user_id) t WHERE t.m < ?', array($g, $best));
+    $pts = 0; $pt = (int)setting('game_pts', '10'); $daily = (int)setting('game_pts_daily', '3');
+    if ($pt > 0 && (int)val("SELECT COUNT(*) FROM dw_point_log WHERE user_id = ? AND type = 'game' AND created_at >= CURDATE()", array($u['id'])) < $daily) {
+        if (add_points($u['id'], $pt, 'game', $games[$g]['name'] . ' 완주') !== false) { $pts = $pt; }
+    }
+    json_out(array('ok' => true, 'best' => $best, 'newBest' => !$prev || $ms < $prev, 'rank' => $rank, 'pts' => $pts, 'points' => (int)val('SELECT points FROM dw_users WHERE id = ?', array($u['id']))));
 }
 
 if ($action === 'gift_open') {                               // 산책길 선물 상자 열기 (회원만). 무엇이 나올지는 서버가 정한다: 주로 포인트, 가끔 상점의 옷·악세서리

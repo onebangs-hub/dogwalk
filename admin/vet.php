@@ -34,7 +34,7 @@ if (is_post()) {
     } elseif ($act === 'test') {
         $r = vet_call(array(array('role' => 'user', 'content' => '강아지가 산책 뒤에 물을 많이 마셔요. 괜찮을까요? 한 문장으로만 답해 주세요.')), vet_prompt_default());
         if (isset($r['err'])) { flash('연결 실패: ' . vet_err_text($r), 'err'); }
-        else { flash('연결 성공 · 답: ' . mb_substr($r['text'], 0, 200)); }
+        else { set_setting('vet_ok_at', now()); flash('연결 성공 · 답: ' . mb_substr($r['text'], 0, 200)); }   // 성공하면 그 전의 실패는 더 보이지 않는다
     } elseif ($act === 'delete') {
         q('DELETE FROM dw_vet_chat WHERE id = ?', array((int)post('id')));
         flash('상담 한 건을 지웠습니다.');
@@ -53,7 +53,9 @@ $total = (int)val("SELECT COUNT(*) FROM dw_vet_chat c LEFT JOIN dw_users u ON u.
 $list = rows("SELECT c.*, u.username, u.nickname FROM dw_vet_chat c LEFT JOIN dw_users u ON u.id = c.user_id WHERE $where ORDER BY c.id DESC LIMIT " . (($page - 1) * $per) . ", $per", $arg);
 $today = row("SELECT COUNT(*) n, COALESCE(SUM(cost),0) p, COALESCE(SUM(tok_in),0) ti, COALESCE(SUM(tok_out),0) tout FROM dw_vet_chat WHERE ok = 1 AND created_at >= ?", array(date('Y-m-d 00:00:00')));
 $fail = (int)val("SELECT COUNT(*) FROM dw_vet_chat WHERE ok = 0 AND created_at >= ?", array(date('Y-m-d 00:00:00')));
-$lastFail = row('SELECT created_at, answer FROM dw_vet_chat WHERE ok = 0 ORDER BY id DESC LIMIT 1');
+$lastFail = row('SELECT id, created_at, answer FROM dw_vet_chat WHERE ok = 0 ORDER BY id DESC LIMIT 1');
+// 그 뒤에 상담이 한 번이라도 잘 됐거나 [연결 시험] 이 성공했으면 지난 실패는 해결된 것으로 보고 감춘다
+if ($lastFail && ((int)val('SELECT COUNT(*) FROM dw_vet_chat WHERE ok = 1 AND id > ?', array($lastFail['id'])) > 0 || setting('vet_ok_at', '') > $lastFail['created_at'])) { $lastFail = null; }
 $curlOk = function_exists('curl_init');
 $keyShow = $S['vet_key'] === '' ? '' : substr($S['vet_key'], 0, 10) . '••••••' . substr($S['vet_key'], -4);
 admin_head('AI 동물병원', 'vet.php', '코스마다 길가에 동물병원이 있습니다. 문 앞 초록 표시에서 들어가면 왼쪽에 의사 선생님 캐릭터, 오른쪽에 AI 상담 창이 열립니다. 상담은 Anthropic 의 <b>Claude API</b> 로 답하고, 회원이 질문을 하나 보낼 때마다 정한 포인트를 씁니다 (답을 받지 못하면 자동으로 돌려줍니다).');

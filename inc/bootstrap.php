@@ -6,7 +6,7 @@
 if (defined('DW_BOOT')) { return; }
 define('DW_BOOT', 1);
 define('DW_ROOT', dirname(__DIR__));
-define('DW_SCHEMA', 56);          // DB 구조 번호 (inc/migrate.php)
+define('DW_SCHEMA', 57);          // DB 구조 번호 (inc/migrate.php)
 date_default_timezone_set('Asia/Seoul');
 mb_internal_encoding('UTF-8');
 
@@ -132,6 +132,7 @@ function settings_defaults()
         'google_verify' => '', 'naver_verify' => '',
         // 맞춤 굿즈: 보호자가 올린 강아지 사진으로 옷·가방을 만들어 보낸다 (요청 → 대화·시안 → 결제 → 제작 → 발송)
         'goods_on' => '1', 'goods_name' => '맞춤 굿즈',
+        'arcade_on' => '1', 'game_pts' => '10', 'game_pts_daily' => '3',
         'goods_intro' => '우리 강아지 사진을 올려 주시면 디자이너가 원하는 스타일로 다듬어 티셔츠·맨투맨·에코백에 찍어 보내 드려요. 시안을 보며 몇 번이고 함께 고칠 수 있어요.',
         'goods_pay_info' => '', 'goods_ship_fee' => '3000', 'goods_free_ship' => '50000', 'goods_daily' => '5',
         'leash' => $c['leash'], 'treat_count' => $c['treat_count'],
@@ -377,6 +378,16 @@ function require_admin()
 }
 
 /* ---------- 포인트 ---------- */
+/** 게임장 게임 목록: 코드 => 이름, 한 줄 소개, 준비됐는지 */
+function arcade_games()
+{
+    return array(
+        'kart' => array('name' => '멍멍 카트', 'desc' => '내 캐릭터와 강아지가 카트를 타고 한강 공원 서킷을 세 바퀴 달립니다. 드리프트로 부스터를 모아 1등을 노려 보세요.', 'ready' => true, 'laps' => 3, 'min_ms' => 45000),
+        'ball' => array('name' => '공 물어 오기', 'desc' => '던진 공을 강아지가 제시간에 물어 오게 하는 게임', 'ready' => false),
+        'treat' => array('name' => '간식 찾기', 'desc' => '공원 곳곳에 숨은 간식을 찾아 모으는 게임', 'ready' => false),
+    );
+}
+
 /** 두 위치 사이 거리(m, 하버사인) */
 function geo_m($la1, $lo1, $la2, $lo2)
 {
@@ -421,7 +432,7 @@ function point_types()
 {
     return array('signup' => '첫 방문 기념', 'walk' => '산책 보상', 'daily' => '오늘 첫 산책', 'streak' => '연속 산책 보너스',
         'buy' => '모델 구입', 'charge' => '포인트 충전', 'cancel' => '충전 취소', 'admin' => '관리자 지급·차감',
-        'vet' => 'AI 동물병원 상담', 'vet_back' => '상담 실패 돌려받음', 'gift' => '선물 상자', 'cafe' => '애견카페 주문');
+        'vet' => 'AI 동물병원 상담', 'vet_back' => '상담 실패 돌려받음', 'gift' => '선물 상자', 'cafe' => '애견카페 주문', 'game' => '게임장');
 }
 
 /* ---------- AI 동물병원 ---------- */

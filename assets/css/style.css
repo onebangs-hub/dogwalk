@@ -881,6 +881,8 @@ td.empty { text-align: center; color: var(--slate); padding: 40px 0; font-weight
 body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body { top: 0 !important; }
 #startLayer .nav-links { gap: 20px; }
 @media (max-width: 1180px) { .nav-links .navlink.opt, .nav-links #langSlot button:not(.on) { display: none; } }
+@media (max-width: 767px) { .nav-links .navlink.arc { display: none; } }
+@media (max-width: 767px), (hover: none) and (pointer: coarse) { .stage.member .real-cta.arc-cta { margin-top: 8px; background: linear-gradient(135deg, #bfe3ff, #7cc0f5); } .stage.member .real-cta.arc-cta i { color: #1f6fb2; } }
 @media (max-width: 760px) { .nav-links #langSlot, .nav-links #btnMusic { display: none; } }
 
 /* 회원 선택: 강아지, 보호자, 배경 코스, 털 색 */
