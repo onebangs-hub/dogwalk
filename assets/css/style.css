@@ -1260,29 +1260,8 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
 
 .hud-btns { z-index: 5; }   /* 펼친 메뉴가 산책 음악 TV 위로 */
 
-/* 첫 화면: 로고는 작게, 고르는 칸은 위로, 아래에 정사각형 기능 아이콘 */
+/* 첫 화면: 로고는 작게, 고르는 칸은 위로 */
 .stage.member { justify-content: flex-start; padding-top: 14px; }
 .stage.member .logo-big { width: min(150px, 34vw); }
 .stage.member .tagline { font-size: 15px; margin-top: 0; }
-.home-feats { margin-top: 16px; width: 100%; display: grid; grid-template-columns: repeat(5, 92px); justify-content: center; gap: 10px; }
-.home-feats a { aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 6px; border-radius: 20px;
-  background: rgba(255, 253, 248, .94); border: 1.5px solid rgba(62, 40, 23, .14); box-shadow: 0 6px 16px rgba(62, 40, 23, .1); color: #3e2817; text-decoration: none;
-  transition: transform .15s ease, box-shadow .15s ease, background .15s; }
-.home-feats a:hover { transform: translateY(-3px); background: #fff7e6; box-shadow: 0 10px 22px rgba(62, 40, 23, .16); }
-.home-feats a:active { transform: scale(.96); }
-.home-feats i { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: linear-gradient(180deg, #ffe3ae, #ffd08a); }
-.home-feats i svg { width: 24px; height: 24px; }
-.home-feats span { font-size: 13px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-@media (max-width: 600px) {
-  .stage.member .logo-big { width: min(120px, 32vw); }
-  .home-feats { grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 14px; }
-  .home-feats a { border-radius: 14px; gap: 4px; padding: 4px 2px; }
-  .home-feats i { width: 34px; height: 34px; border-radius: 11px; } .home-feats i svg { width: 19px; height: 19px; }
-  .home-feats span { font-size: 10.5px; letter-spacing: -.05em; }
-}
-@media (min-width: 768px) {   /* 넓은 화면: 한 줄로 */
-  .home-feats { grid-template-columns: repeat(11, 57px); gap: 5px; }
-  .home-feats a { border-radius: 16px; gap: 4px; padding: 4px 2px; }
-  .home-feats i { width: 32px; height: 32px; border-radius: 10px; } .home-feats i svg { width: 18px; height: 18px; }
-  .home-feats span { font-size: 10.5px; letter-spacing: -.06em; }
-}
+@media (max-width: 600px) { .stage.member .logo-big { width: min(120px, 32vw); } }

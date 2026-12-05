@@ -1218,7 +1218,7 @@ function buildWorld() {
   kit.place('supertall', 1080, 4, 430, 0.4, 1, false);
 
   // 애견상점: 잔디밭 앞쪽, 길을 보고 서는 작은 가게 (관리자 > 애견상점)
-  if (shop.on && !shop.site) {
+  if (false && shop.on && !shop.site) {                         // (예전: 한강 잔디밭의 애견상점 건물. 이제 메뉴로만 들어간다)
     let shx = 96;
     for (let k = 0; k < 24; k++) {
       if (!nearBridge(shx, 24) && Math.abs(shx - HAN_CAFE.x) > 26 && Math.abs(shx - START.x) > 20 &&
@@ -2022,7 +2022,7 @@ function buildPark(P) {
   }
   const themeBuild = P.theme === 'seoulforest' ? planSeoulForest(P, free, keep, onPath) : P.theme === 'haeundae' ? planHaeundae(P, free, keep) : P.theme === 'zoo' ? planZoo(P, free, keep) : P.theme === 'apt' ? planApt(P, free, keep) : null;
   // 애견카페 건물은 두지 않는다 (단추로 들어간다)
-  shopPlan(P, free, keep);                                      // 애견상점 자리: 카페와 떨어진 길가
+  // 애견상점 건물도 두지 않는다 (메뉴로 들어간다)
   // 동물병원 건물도 두지 않는다 (단추로 들어간다)
   // 샛길: 큰길에서 갈라져 나가는 좁은 길. 끝에는 작은 쉼터(둥근 마당)가 있기도 하다
   (function planSpurs() {
