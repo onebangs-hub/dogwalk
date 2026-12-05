@@ -47,7 +47,7 @@
      '아니요'를 고르면 7일 동안 묻지 않고, 설치했으면 묻지 않는다. */
   var deferred = null, swReady = null;
   if (A.pwa && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    swReady = navigator.serviceWorker.register(A.base + 'sw.js', { scope: A.base }).catch(function () { return null; });
+    swReady = navigator.serviceWorker.register(A.base + 'sw.js', { scope: A.base, updateViaCache: 'none' }).catch(function () { return null; });
     var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
     var bar = null, hud = $('hud'), ua = navigator.userAgent;
     var walking = function () { return !!hud && !hud.classList.contains('hidden'); };   // 메인의 시작 화면에서는 묻고, 산책 중에는 조작 버튼을 가리지 않게 띄우지 않는다
