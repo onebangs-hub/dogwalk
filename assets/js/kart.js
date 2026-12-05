@@ -7,7 +7,7 @@
  *   물리는 땅 위 2차원(앞뒤 속도 + 미끄러짐)으로 단순하게 하고, 길은 중심선 점들로 '얼마나 왔는지·길에서 얼마나 벗어났는지'를 잰다.
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.js';                     // GLB 읽기 (Draco 압축 모델 포함)
 
 const C = window.KART || {};
 const $ = (id) => document.getElementById(id);
@@ -352,7 +352,7 @@ function aiItem(k) {                                       // 컴퓨터가 아�
 }
 
 /* ---------- 카트 ---------- */
-const loader = new GLTFLoader();
+const loader = gltfLoader();
 function loadModel(src, h, rot) {
   return new Promise((ok) => {
     if (!src) { ok(null); return; }

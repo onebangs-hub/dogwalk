@@ -72,7 +72,7 @@ function feature_menu($u, $cls = 'linkbtn')
 {
     if (!$u) { return ''; }
     $cur = basename(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '');
-    $h = '<div class="fmenu" id="fmenu"><button type="button" class="fmenu-btn ' . h($cls) . '" aria-expanded="false" aria-controls="fmenuPanel">강아지와 함께하기<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+    $h = '<div class="fmenu" id="fmenu"><button type="button" class="fmenu-btn ' . h($cls) . '" aria-expanded="false" aria-controls="fmenuPanel"><i class="fmenu-paw" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10" r="2.2"/><circle cx="10" cy="6.5" r="2.2"/><circle cx="14" cy="6.5" r="2.2"/><circle cx="18" cy="10" r="2.2"/></svg></i>강아지와 함께하기<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
         . '<div class="fmenu-panel" id="fmenuPanel"><div class="fmenu-grid">';
     foreach (feature_menu_items() as $i => $it) {
         $op = preg_match('/[?&]open=(\w+)/', $it[0], $mm) ? $mm[1] : '';
@@ -86,6 +86,17 @@ function feature_menu($u, $cls = 'linkbtn')
 .fmenu { position: relative; display: inline-flex; }
 .fmenu-btn { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font: inherit; color: inherit; }
 .fmenu-btn svg { width: 16px; height: 16px; transition: transform .25s ease; }
+/* 눈에 띄는 주황 단추 (발바닥 + 은은한 빛 번짐) */
+.fmenu .fmenu-btn { position: relative; padding: 8px 15px 8px 11px !important; border-radius: 999px !important; border: 0 !important; color: #fff !important; font-weight: 800 !important; letter-spacing: -.02em;
+  background: linear-gradient(135deg, #ffb21e, #ff7a1a) !important; box-shadow: 0 4px 14px rgba(255, 122, 26, .38), inset 0 -2px 0 rgba(0, 0, 0, .08); text-decoration: none !important; transition: transform .15s ease, box-shadow .15s ease; }
+.fmenu .fmenu-btn:hover { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(255, 122, 26, .48), inset 0 -2px 0 rgba(0, 0, 0, .08); }
+.fmenu .fmenu-btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 0 rgba(255, 140, 30, .55); animation: fmenuGlow 2.6s ease-out infinite; pointer-events: none; }
+.fmenu.open .fmenu-btn::after { animation: none; }
+.fmenu-paw { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255, 255, 255, .25); }
+.fmenu-paw svg { width: 15px !important; height: 15px !important; fill: #fff; transform: none !important; }
+.fmenu .fmenu-btn > svg { stroke: #fff; }
+@keyframes fmenuGlow { 0% { box-shadow: 0 0 0 0 rgba(255, 140, 30, .55); } 70%, 100% { box-shadow: 0 0 0 10px rgba(255, 140, 30, 0); } }
+@media (prefers-reduced-motion: reduce) { .fmenu .fmenu-btn::after { animation: none; } }
 .fmenu.open .fmenu-btn svg { transform: rotate(180deg); }
 .fmenu-panel { position: absolute; top: calc(100% + 14px); right: -12px; width: 560px; max-width: calc(100vw - 24px); z-index: 60;
   background: #fffdf8; border: 1px solid rgba(62,40,23,.14); border-radius: 22px; box-shadow: 0 18px 44px rgba(62,40,23,.18);

@@ -1,6 +1,6 @@
 /* 도그워크(DogWalk) - 3D 강아지 산책 (Three.js) */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.js';                     // GLB 읽기 (Draco 압축 모델 포함)
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as DV from 'dogvest';                                   // 강아지 옷(조끼): assets/js/dogvest.js
 
@@ -885,7 +885,7 @@ function buildBridge(b) {
 
 /* Tripo 등으로 만든 다리 구간 GLB 를 이어 붙여 강을 건너게 한다 */
 function loadSceneModel(url, done) {
-  new GLTFLoader().load(url, (gltf) => {
+  gltfLoader().load(url, (gltf) => {
     const m = gltf.scene;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
     done(m);
@@ -1331,7 +1331,7 @@ function deQuant(geo) {
 function propKit(base) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), cache = {};
   const prop = (name) => cache[name] || (cache[name] = new Promise((res) => {
-    new GLTFLoader().load(base + name + '.glb', (g) => res(g.scene), undefined, () => { console.warn('모델을 읽지 못했습니다: ' + base + name); res(null); });
+    gltfLoader().load(base + name + '.glb', (g) => res(g.scene), undefined, () => { console.warn('모델을 읽지 못했습니다: ' + base + name); res(null); });
   }));
   // list: [x, y, z, ry, sx, sy, sz, rx, rz, 색]. 동서로 70m 씩 묶어 화면 밖 묶음은 그리지 않는다
   const scatter = (name, list, shadow) => prop(name).then((root) => {
@@ -1373,7 +1373,7 @@ function propKit(base) {
 const NATURE = { models: {}, texs: {}, mats: {}, fields: [] };
 function natureModel(name) {
   return NATURE.models[name] || (NATURE.models[name] = new Promise((res) => {
-    new GLTFLoader().load('assets/models/nature/' + name + '.glb', (g) => {
+    gltfLoader().load('assets/models/nature/' + name + '.glb', (g) => {
       const lods = [];
       g.scene.updateMatrixWorld(true);
       g.scene.traverse((o) => {
@@ -2431,7 +2431,7 @@ function buildPark(P) {
     const h = clamp(+o.h || 3, 0.1, 400), rot = (+o.rot || 0) * Math.PI / 180;
     if (!protoCache[o.url]) {
       protoCache[o.url] = new Promise((resolve) => {
-        new GLTFLoader().load(o.url, (gltf) => {
+        gltfLoader().load(o.url, (gltf) => {
           const m = gltf.scene; m.updateMatrixWorld(true);
           const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
           m.position.set(-c.x, -box.min.y, -c.z);
@@ -2651,7 +2651,7 @@ function buildDogRig(color) {
 }
 
 function loadGlb(url, targetH, rotDeg, holder, done, fail) {
-  new GLTFLoader().load(url, (gltf) => {
+  gltfLoader().load(url, (gltf) => {
     const m = gltf.scene;
     m.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(m);
@@ -4327,7 +4327,7 @@ function wearSet(slot, it) {
   wearClear(slot);
   if (!it || !it.url) return;
   const rec = WORN[slot] = { obj: null, fit: it, url: it.url };
-  new GLTFLoader().load(it.url, (gltf) => {
+  gltfLoader().load(it.url, (gltf) => {
     if (WORN[slot] !== rec) return;                        // 읽는 사이에 바꿨다
     const m = gltf.scene, g = new THREE.Group();
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
@@ -6363,7 +6363,7 @@ function docStart() {
     const rim = new THREE.DirectionalLight(0xdfeaff, 1.0); rim.position.set(-2, 1.5, -1.5); sc.add(rim);
     const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 50);
     vet.doc = { r, sc, cam, model: null, bones: {}, rest: {}, mouth: null, raf: 0, t0: performance.now(), mo: 0, blink: 0 };
-    new GLTFLoader().load(VET.doctor, (gl) => {
+    gltfLoader().load(VET.doctor, (gl) => {
       const m = gl.scene; vet.doc.model = m; sc.add(m);
       m.traverse((n) => { if (n.isMesh) { n.material.defines = Object.assign(n.material.defines || {}, { DW_NOWARP: '' }); n.material.needsUpdate = true; } });
       m.traverse((n) => { if (n.isMesh) { n.frustumCulled = false; } if (n.isBone) { vet.doc.bones[n.name.replace(/^mixamorig[:_]?/i, '')] = n; vet.doc.rest[n.name.replace(/^mixamorig[:_]?/i, '')] = n.quaternion.clone(); } });
@@ -6580,7 +6580,7 @@ function wearInit() {
 
 /* 카페 모델(건물)과 간판 글자. 건물은 산책 코스와 뒤뜰 두 곳에 놓인다 */
 function glbScene(url) {
-  return new Promise((res) => new GLTFLoader().load(url, (g) => { g.scene.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); res(g.scene); }, undefined, () => { console.warn('모델을 읽지 못했습니다: ' + url); res(null); }));
+  return new Promise((res) => gltfLoader().load(url, (g) => { g.scene.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } }); res(g.scene); }, undefined, () => { console.warn('모델을 읽지 못했습니다: ' + url); res(null); }));
 }
 function cafeModel() { return cafe.modelP || (cafe.modelP = glbScene(CFG.cafe.model)); }
 function cafeSign() {                                           // (산책 코스를 만들 때 먼저 불리므로 상태는 앞에서 만든 cafe 에 둔다)

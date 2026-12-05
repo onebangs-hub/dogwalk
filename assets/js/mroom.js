@@ -5,7 +5,7 @@
  *   - 재생은 유튜브 IFrame Player API 로만 한다 (플레이어는 늘 화면에 보인다)
  */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.js';                     // GLB 읽기 (Draco 압축 모델 포함)
 
 const C = window.MROOM_CFG || {};
 const $ = (id) => document.getElementById(id);
@@ -73,7 +73,7 @@ function fallbackDog() {
   dogH = 0.6;
 }
 if (C.dog && C.dog.src) {
-  new GLTFLoader().load(C.dog.src, (g) => {
+  gltfLoader().load(C.dog.src, (g) => {
     const m = g.scene; m.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
     m.scale.setScalar(0.62 / (size.y || 1)); m.updateMatrixWorld(true);

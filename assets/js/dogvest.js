@@ -2,7 +2,7 @@
    무늬(이미지)·색만 바꿔 끼운다. 옷 한 벌을 올리면 모든 강아지가 같은 무늬로 입는다.
    게임(game.js)과 관리자 미리보기(admin/shop.php)가 같이 쓴다. */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.js';                     // GLB 읽기 (Draco 압축 모델 포함)
 
 const shapes = new Map();                                   // 조끼 모양 파일 주소 -> Promise
 let ANISO = 4;
@@ -12,7 +12,7 @@ export function setAnisotropy(n) { ANISO = Math.max(1, n | 0); }
 export function loadShape(url) {
   if (shapes.has(url)) return shapes.get(url);
   const p = new Promise((res, rej) => {
-    new GLTFLoader().load(url, (g) => {
+    gltfLoader().load(url, (g) => {
       let sm = null;
       g.scene.traverse((o) => { if (o.isSkinnedMesh && !sm) sm = o; });
       if (!sm) { rej(new Error('조끼 모양에 몸통이 없습니다')); return; }
