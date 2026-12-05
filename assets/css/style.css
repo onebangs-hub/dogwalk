@@ -1296,3 +1296,24 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
 .course-list button.on::after { content: ' · 지금'; font-size: 12px; color: #2f8a3a; }
 .course-close { width: 100%; font: inherit; font-weight: 800; font-size: 15px; padding: 12px; border-radius: 999px; border: 0; cursor: pointer; }
 @media (max-width: 420px) { .course-list { grid-template-columns: 1fr; } }
+
+/* 좁은 화면: 첫 화면 머리글이 한 줄에 들어가도록 [앱 설치]·[알림 켜기] 는 아이콘으로, [강아지와 함께하기] 는 작게 */
+@media (max-width: 560px) {
+  .home .nav-pill { gap: 6px; }
+  #startLayer .nav-links { gap: 5px; min-width: 0; }
+  .home .nav-links #btnInstallNav, .home .nav-links #btnPushNav { font-size: 0; width: 36px; height: 36px; padding: 0; flex: 0 0 auto; display: inline-grid; place-items: center; background: rgba(62, 40, 23, .06); }
+  .home .nav-links #btnInstallNav.hidden, .home .nav-links #btnPushNav.hidden { display: none; }
+  .home .nav-links #btnInstallNav::before, .home .nav-links #btnPushNav::before { content: ''; width: 19px; height: 19px; background: #3e2817; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+  .home .nav-links #btnInstallNav { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='2.5' width='12' height='19' rx='2.5'/%3E%3Cpath d='M12 7v7M9 11l3 3 3-3M10.5 18.5h3'/%3E%3C/svg%3E"); }
+  .home .nav-links #btnPushNav { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z'/%3E%3Cpath d='M10 20a2.2 2.2 0 0 0 4 0'/%3E%3C/svg%3E"); }
+  .home .nav-links #btnPushNav[data-on='1']::before { background: #e07b00; }
+  .home .fmenu .fmenu-btn { padding: 7px 11px 7px 8px !important; font-size: 13.5px; gap: 5px; }
+  .home .fmenu-paw { width: 20px; height: 20px; }
+}
+@media (max-width: 400px) {
+  .home .nav-pill .logo img { height: 28px; }
+  .home .nav-pill { padding-left: 10px; }
+  .home .nav-links #btnInstallNav, .home .nav-links #btnPushNav { width: 32px; height: 32px; }
+  .home .fmenu .fmenu-btn { padding: 6px 10px 6px 6px !important; font-size: 12.5px; }
+  .home .fmenu .fmenu-btn > svg:last-child { display: none; }
+}
