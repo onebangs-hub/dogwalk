@@ -7562,7 +7562,47 @@ function openFeature(k) {
   if (!b || b.disabled) { setTimeout(() => openFeature(k), 400); return; }
   b.click(); setTimeout(go, 900);
 }
+/* 산책 중에 배경 코스 바꾸기: 위쪽 배너를 누르면 코스 목록이 뜬다. 고르면 세상을 새로 짓고 바로 이어서 걷는다 */
 (() => {
+  const sel = document.querySelector('#pickField select[name=course]'), ban = $('hudNext'), L = $('courseAsk');
+  if (!sel || !ban || !L || sel.options.length < 2) return;
+  ban.classList.add('can-pick'); ban.setAttribute('role', 'button'); ban.setAttribute('tabindex', '0'); ban.title = '산책길 바꾸기';
+  const list = $('courseAskList');
+  const close = () => L.classList.add('hidden');
+  const open = () => {
+    if (!game.running || cafe.inside || shop.open || vet.open) return;
+    const cur = sel.getAttribute('data-cur');
+    list.innerHTML = '';
+    [...sel.options].forEach((o) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = o.textContent.trim();
+      if (o.value === cur) { b.className = 'on'; b.setAttribute('aria-current', 'true'); }
+      b.addEventListener('click', () => {
+        if (o.value === cur) { close(); return; }
+        close();
+        try { sessionStorage.setItem('dw_resume', '1'); } catch (e) { /* 못 남겨도 코스는 바뀐다 (첫 화면에서 다시 시작) */ }
+        sel.value = o.value;
+        prepShow('산책길을 바꾸고 있습니다', o.textContent.trim() + ' 코스를 새로 짓는 중이에요');
+        savePref({ course: o.value }, true);
+      });
+      list.appendChild(b);
+    });
+    L.classList.remove('hidden');
+    const on = list.querySelector('.on'); if (on) on.focus();
+  };
+  ban.addEventListener('click', open);
+  ban.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  $('courseAskClose').addEventListener('click', close);
+  L.addEventListener('click', (e) => { if (e.target === L) close(); });
+  window.addEventListener('keydown', (e) => {
+    if (L.classList.contains('hidden')) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    e.stopPropagation();                                          // 고르는 동안에는 걷기 키가 먹지 않게
+  }, true);
+})();
+(() => {
+  let resume = false;
+  try { resume = sessionStorage.getItem('dw_resume') === '1'; sessionStorage.removeItem('dw_resume'); } catch (e) { /* 없으면 첫 화면 */ }
+  if (resume) openFeature('walk');                               // 산책 중에 코스를 바꿨으면 새 코스에서 바로 이어 걷는다
   const k = new URLSearchParams(location.search).get('open');
   if (k && /^(shop|mall|cafe|vet|music)$/.test(k)) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* 주소를 못 바꿔도 연다 */ } openFeature(k); }
   document.addEventListener('click', (e) => {                    // 이 화면에서 누르면 새로 고치지 않고 바로 연다

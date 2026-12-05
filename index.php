@@ -38,7 +38,8 @@ $js = array(
     'musicVolume'   => (int)setting('music_volume', 40),
     'stepSound'     => model_file_ok(setting('step_sound')) ? setting('step_sound') : '',
     'ambient'       => model_file_ok(setting('hangang_ambient')) ? asset(setting('hangang_ambient')) : '',     // 한강 코스 배경 소리 (다른 코스는 코스 설정에서)
-    'dogBark'       => $dogM && !empty($dogM['bark_path']) && model_file_ok($dogM['bark_path']) ? $dogM['bark_path'] : '',
+    // 강아지 소리: 모든 강아지가 같은 낑낑 소리(assets/audio/dog_whine.mp3)를 낸다. 파일이 없으면 강아지별로 올린 소리
+    'dogBark'       => is_file(DW_ROOT . '/assets/audio/dog_whine.mp3') ? asset('assets/audio/dog_whine.mp3') : ($dogM && !empty($dogM['bark_path']) && model_file_ok($dogM['bark_path']) ? $dogM['bark_path'] : ''),
     'csrf'          => csrf_token(),
     'points'        => $u ? (int)$u['points'] : 0,            // 왼쪽 위 내 포인트
     'presence'      => $u && setting('presence', '1') === '1',
@@ -691,6 +692,16 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 </div>
 
 <!-- 도움말 -->
+<!-- 산책 중에 산책길(배경 코스) 바꾸기: 위쪽 배너를 누르면 뜬다 -->
+<div id="courseAsk" class="end-ask hidden" role="dialog" aria-modal="true" aria-labelledby="courseAskT">
+  <div class="end-ask-box course-box">
+    <i class="end-ask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></i>
+    <b id="courseAskT">어디로 산책할까요?</b>
+    <p>고르면 새 산책길에서 바로 이어서 걸어요.</p>
+    <div class="course-list" id="courseAskList"></div>
+    <button type="button" id="courseAskClose" class="end-no course-close">닫기</button>
+  </div>
+</div>
 <!-- 산책 끝내기 물어보기 -->
 <div id="endAsk" class="end-ask hidden" role="dialog" aria-modal="true" aria-labelledby="endAskT">
   <div class="end-ask-box">
