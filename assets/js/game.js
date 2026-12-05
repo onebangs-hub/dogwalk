@@ -112,13 +112,12 @@ function noise3(x, y, z) {
 /* 바닥·길 무늬 크기. 작을수록 첫 화면이 빨리 열린다 (여러 번 반복해 깔리므로 눈에 잘 띄지 않는다) */
 const TEX_BIG = 352, TEX_SMALL = 192;
 /* fn(u, v) -> [r, g, b] (0..255) 로 반복 텍스처를 만든다 */
-const _tileCache = new Map();                                   // 같은 무늬는 한 번만 그린다 (그림은 같고 되풀이 횟수만 다르다)
-function tileTexture(size, fn, repeatX, repeatY, key) {
-  if (key && _tileCache.has(key)) {
-    const t = _tileCache.get(key).clone();                       // 그림(source)은 같이 쓴다: GPU 에도 한 번만 올라간다
-    t.repeat.set(repeatX || 1, repeatY || 1); t.needsUpdate = true;
-    return t;
-  }
+/* 무늬 그림은 미리 그려 둔 파일(assets/img/tex/<이름>.jpg)을 읽는다. 첫 화면에서 수백만 번 계산하지 않아도 된다.
+   파일이 없거나 못 읽으면 예전처럼 코드로 그린다. 무늬 식(TEX·edgeAlpha)을 바꾸면 브라우저 콘솔에서 __dogwalk.bakeAllTextures() 로 다시 그려 jpg 로 저장하고 ver 를 올린다 */
+const TEX_BAKED = { dir: new URL('../img/tex/', import.meta.url).href, ver: 1,
+  keys: new Set(['tex_grass', 'tex_forestGrass', 'tex_autumnGrass', 'tex_soil', 'tex_asphalt', 'tex_paving', 'tex_stone', 'tex_bark', 'tex_leaf', 'edge0', 'edge1', 'edge2', 'edge3']) };
+const _tileCache = new Map(), _tileUsers = new Map();            // 같은 무늬는 한 번만 그린다 (그림은 같고 되풀이 횟수만 다르다)
+function tileCanvas(size, fn) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const g = cv.getContext('2d'), img = g.createImageData(size, size), d = img.data;
@@ -129,13 +128,44 @@ function tileTexture(size, fn, repeatX, repeatY, key) {
     }
   }
   g.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(cv);
+  return cv;
+}
+function tileTexture(size, fn, repeatX, repeatY, key) {
+  if (key && _tileCache.has(key)) {
+    const base = _tileCache.get(key), t = base.clone();          // 그림(source)은 같이 쓴다: GPU 에도 한 번만 올라간다
+    t.repeat.set(repeatX || 1, repeatY || 1);
+    if (base.image) t.needsUpdate = true; else _tileUsers.get(key).push(t);   // 그림 파일을 아직 읽는 중이면 다 읽은 뒤에 올린다
+    return t;
+  }
+  const baked = key && !window.__noBaked && TEX_BAKED.keys.has(key);
+  const tex = baked ? new THREE.Texture() : new THREE.CanvasTexture(tileCanvas(size, fn));
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX || 1, repeatY || 1);
   tex.anisotropy = MAX_ANISO;
-  if (key) { _tileCache.set(key, tex); return tileTexture(size, fn, repeatX, repeatY, key); }   // 처음 것도 사본을 준다 (원본은 깨끗하게 둔다)
-  return tex;
+  if (!key) return tex;
+  _tileCache.set(key, tex); _tileUsers.set(key, []);
+  if (baked) {
+    const im = new Image();
+    prepNeed();                                                  // 바닥 무늬가 들어온 뒤에 준비 화면을 연다
+    const put = (src) => {
+      tex.image = src;                                           // 사본들도 같은 그림을 본다
+      _tileUsers.get(key).forEach((t) => { t.needsUpdate = true; }); _tileUsers.set(key, []);
+      prepGot();
+    };
+    im.onload = () => put(im);
+    im.onerror = () => { console.warn('무늬 그림을 읽지 못해 직접 그립니다: ' + key); put(tileCanvas(size, fn)); };
+    im.src = TEX_BAKED.dir + key + '.jpg?v=' + TEX_BAKED.ver;
+  }
+  return tileTexture(size, fn, repeatX, repeatY, key);           // 처음 것도 사본을 준다 (원본은 깨끗하게 둔다)
+}
+/* 무늬 그림 파일을 다시 만들 때 쓴다: 모든 무늬를 코드로 그려 캔버스로 돌려준다 */
+function bakeAllTextures() {
+  window.__noBaked = true; _tileCache.clear(); _tileUsers.clear();
+  ['grass', 'forestGrass', 'autumnGrass', 'soil', 'asphalt', 'paving', 'stone', 'bark', 'leaf'].forEach((n) => TEX[n](1, 1));
+  [0, 1, 2, 3].forEach((m) => edgeAlpha(m, 1, 1));
+  const out = {}; _tileCache.forEach((t, k) => { out[k] = t.image; });
+  return out;
 }
 /* 넓은 바닥이 같은 무늬로 되풀이되어 보이지 않도록, 자리에 따라 바탕색을 밝히거나 어둡게 한다.
    큰 얼룩(macro)은 볕과 그늘이 번갈아 드는 땅빛, 잔 얼룩(dapple)은 나뭇잎 사이로 떨어지는 그늘이다. */
@@ -5181,14 +5211,25 @@ $('btnMap').addEventListener('click', () => {
   mapShow();
 });
 mapShow();
-$('btnEnd').addEventListener('click', () => {
-  const b = $('btnEnd');
-  if (COMPACT.matches && !b.hasAttribute('data-arm')) {
-    b.setAttribute('data-arm', ''); clearTimeout(endTimer); endTimer = setTimeout(() => b.removeAttribute('data-arm'), 3200);
-    return;
-  }
-  clearTimeout(endTimer); b.removeAttribute('data-arm'); endWalk();
-});
+/* [산책 끝내기]: 실수로 누르지 않게 한 번 더 물어본다 */
+function endAsk(on) {
+  const L = $('endAsk'); if (!L) { if (on) endWalk(); return; }
+  if (on) {
+    if (!game.running) return;
+    $('endAskSum').textContent = '지금까지 ' + fmtTime(game.time) + ' 동안 ' + fmtDist(game.distance) + '를 걸었어요.';
+    L.classList.remove('hidden');
+    setTimeout(() => $('endAskNo').focus(), 30);
+  } else L.classList.add('hidden');
+}
+$('btnEnd').addEventListener('click', () => { $('btnEnd').blur(); endAsk(true); });
+$('endAskNo') && $('endAskNo').addEventListener('click', () => endAsk(false));
+$('endAskYes') && $('endAskYes').addEventListener('click', () => { endAsk(false); endWalk(); });
+$('endAsk') && $('endAsk').addEventListener('click', (e) => { if (e.target === $('endAsk')) endAsk(false); });
+window.addEventListener('keydown', (e) => {
+  const L = $('endAsk'); if (!L || L.classList.contains('hidden')) return;
+  if (e.key === 'Escape') { e.preventDefault(); endAsk(false); }
+  e.stopPropagation();                                            // 물어보는 동안에는 걷기 키가 먹지 않게
+}, true);
 $('btnHelp').addEventListener('click', () => show('helpLayer', true));
 $('btnHelpClose').addEventListener('click', () => show('helpLayer', false));
 $('btnHistory0').addEventListener('click', openHistory);
@@ -7533,4 +7574,4 @@ function openFeature(k) {
 })();
 
 // 자동 점검/디버깅용
-window.__dogwalk = { soundQuiet, npcs, vet, vetOpen, vetClose, vetSay, vetAsk, scene, camera, game, owner, dog, keys, cam, camTarget, ball, throwBall, doAction, endWalk, setAuto, sound, bark, doTrick, dbg: DBG, ghosts, benches, treats, billboards, wearSet, wearClear, wearDebug, WORN, shop, shopOpen, shopClose, swapModel, CFG, world: WORLD, amb: AMB, giveWater, cafe, cafeEnter, cafeLeave, currentAction, chatLine, freeNext, CAFE_Z };
+window.__dogwalk = { bakeAllTextures, soundQuiet, npcs, vet, vetOpen, vetClose, vetSay, vetAsk, scene, camera, game, owner, dog, keys, cam, camTarget, ball, throwBall, doAction, endWalk, setAuto, sound, bark, doTrick, dbg: DBG, ghosts, benches, treats, billboards, wearSet, wearClear, wearDebug, WORN, shop, shopOpen, shopClose, swapModel, CFG, world: WORLD, amb: AMB, giveWater, cafe, cafeEnter, cafeLeave, currentAction, chatLine, freeNext, CAFE_Z };

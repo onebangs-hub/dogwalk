@@ -1265,3 +1265,20 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
 .stage.member .logo-big { width: min(150px, 34vw); }
 .stage.member .tagline { font-size: 15px; margin-top: 0; }
 @media (max-width: 600px) { .stage.member .logo-big { width: min(120px, 32vw); } }
+
+/* 산책 끝내기 물어보기 */
+.end-ask { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(30, 22, 14, .42); backdrop-filter: blur(2px); animation: endAskIn .18s ease-out; }
+.end-ask.hidden { display: none; }
+.end-ask-box { width: min(360px, 100%); background: #fffdf8; border-radius: 26px; padding: 26px 22px 20px; text-align: center; color: #3e2817; box-shadow: 0 24px 60px rgba(40, 26, 12, .32); animation: endAskPop .22s cubic-bezier(.2, .9, .3, 1.2); }
+.end-ask-ic { display: grid; place-items: center; width: 54px; height: 54px; margin: 0 auto 12px; border-radius: 18px; background: #e3f4e4; color: #2f8a3a; }
+.end-ask-ic svg { width: 28px; height: 28px; }
+.end-ask-box b { display: block; font-size: 20px; font-weight: 800; letter-spacing: -.03em; }
+.end-ask-box p { margin: 8px 0 18px; font-size: 14.5px; line-height: 1.55; color: #6b5a4a; }
+.end-ask-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.end-ask-btns button { font: inherit; font-weight: 800; font-size: 15px; padding: 13px 10px; border-radius: 999px; cursor: pointer; border: 0; }
+.end-no { background: #f1ebe2; color: #3e2817; }
+.end-no:hover { background: #e9e0d3; }
+.end-yes { background: linear-gradient(180deg, #4cb35a, #2f8a3a); color: #fff; box-shadow: 0 6px 16px rgba(47, 138, 58, .32); }
+.end-yes:hover { filter: brightness(1.05); }
+@keyframes endAskIn { from { opacity: 0; } }
+@keyframes endAskPop { from { transform: scale(.92); opacity: 0; } }

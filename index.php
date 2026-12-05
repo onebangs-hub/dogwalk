@@ -691,6 +691,15 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 </div>
 
 <!-- 도움말 -->
+<!-- 산책 끝내기 물어보기 -->
+<div id="endAsk" class="end-ask hidden" role="dialog" aria-modal="true" aria-labelledby="endAskT">
+  <div class="end-ask-box">
+    <i class="end-ask-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5h11.5l-2.5 3.6 2.5 3.6H6"/></svg></i>
+    <b id="endAskT">산책을 끝낼까요?</b>
+    <p id="endAskSum"></p>
+    <div class="end-ask-btns"><button type="button" id="endAskNo" class="end-no">계속 걷기</button><button type="button" id="endAskYes" class="end-yes">산책 끝내기</button></div>
+  </div>
+</div>
 <div id="helpLayer" class="layer hidden">
   <div class="sheet wide">
     <p class="eyebrow">Guide</p>
