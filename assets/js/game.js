@@ -4983,6 +4983,7 @@ function endWalk() {
   $('resComment').textContent = comment;
   $('resSave').textContent = '기록을 저장하는 중입니다.';
   show('resultLayer', true);
+  resultCountdown();
 
   fetch(CFG.api + '?action=save', {
     method: 'POST',
@@ -5195,7 +5196,19 @@ if (shop.on && $('shopLayer')) {                            // 애견상점 화�
 $('shotClose').addEventListener('click', () => show('shotLayer', false));
 $('shotLayer').addEventListener('click', (e) => { if (e.target === $('shotLayer')) show('shotLayer', false); });
 $('btnHelp0').addEventListener('click', () => show('helpLayer', true));
-$('btnAgain').addEventListener('click', () => { show('resultLayer', false); show('startLayer', true); loadStats(); });
+/* 산책 결과는 잠깐 보여 주고 첫 화면으로 돌아간다 ([산책 기록] 을 누르면 기다린다) */
+const RESULT_SEC = 6;
+let resultTimer = 0;
+function resultStop() { clearInterval(resultTimer); resultTimer = 0; $('btnAgain').textContent = '다시 산책하기'; }
+function resultCountdown() {
+  resultStop();
+  let n = RESULT_SEC;
+  const b = $('btnAgain'), tick = () => { b.textContent = '다시 산책하기 · ' + n; };
+  tick();
+  resultTimer = setInterval(() => { n--; if (n <= 0) { resultStop(); b.click(); } else tick(); }, 1000);
+}
+$('btnAgain').addEventListener('click', () => { resultStop(); show('resultLayer', false); show('startLayer', true); loadStats(); });
+$('btnHistory1').addEventListener('click', resultStop);
 /* 휴대폰: 산책 화면의 칸을 글자로만 줄였으므로, 지도는 [지도] 를 눌러야 보인다 (고른 상태는 기억한다).
    [산책 끝내기] 도 글자 단추라 잘못 누르기 쉬우니, 휴대폰에서는 한 번 더 눌러야 끝난다 */
 const COMPACT = window.matchMedia('(max-width: 767px), (max-height: 480px)');

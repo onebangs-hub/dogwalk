@@ -1,6 +1,7 @@
 /**
  * 도그워크 - 산책하면서 듣기 (index.php 산책 화면)
- *   음악방에서 [산책하면서 듣기] 를 누르면 고른 곡(그 칸의 목록)을 산책 화면 구석의 작은 TV 에서 이어 튼다.
+ *   음악방의 [산책하면서 듣기] 를 체크해 두면(dw_walkmusic_on, 다음에도 그대로) 음악방에서 고른 곡(그 칸의 목록)을
+ *   산책 화면 구석의 작은 TV 에서 이어 튼다. 음악방을 닫으면 이어 나오고, 다음 산책을 시작할 때도 마지막 곡부터 나온다.
  *   - 음악방을 산책 화면 위에 겹쳐 열었으면: 음악방이 postMessage 로 알려 준다
  *   - 음악방 페이지(mroom.php)에서 왔으면: localStorage(dw_walkmusic) 에 남긴 것을 index.php?open=music 에서 이어 받는다
  *   유튜브 규칙상 플레이어는 늘 화면에 보여야 하므로(200x200 이상), 접으면(닫으면) 음악도 멈춘다.
@@ -55,14 +56,27 @@
     if (!S.player) loadApi(make);
     play(S.idx);
   }
-  function close() {
+  function on() { return localStorageGet('dw_walkmusic_on') === '1'; }
+  function close(keep) {
     if (S.player && S.ready) S.player.stopVideo();
     S.playing = false; S.held = false; quiet(false);
-    box.classList.add('hidden'); store(null);
+    box.classList.add('hidden');
+    if (!keep && !on()) store(null);                             // [산책하면서 듣기] 를 켜 두었으면 다음 산책을 위해 남겨 둔다
   }
   $('wmPrev').addEventListener('click', prev);
   $('wmNext').addEventListener('click', next);
-  $('wmClose').addEventListener('click', close);
+  $('wmClose').addEventListener('click', function () { close(false); });
+  // 음악방(겹쳐 연 것)에서 곡을 고르면 남겨 두었다가, 음악방을 닫을 때 이어 튼다
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'dw-walkmusic-pick') return;
+    S.pending = e.data.data;
+  });
+  var mL = document.getElementById('mroomLayer');
+  if (mL && window.MutationObserver) new MutationObserver(function () {
+    if (!mL.classList.contains('hidden') || !S.pending) return;
+    var d = S.pending; S.pending = null;
+    if (on()) setTimeout(function () { start(d); }, 60);          // 음악방이 닫히며 소리를 다시 켠 뒤에 튼다
+  }).observe(mL, { attributes: true, attributeFilter: ['class'] });
   // 음악방(겹쳐 연 것)에서 [산책하면서 듣기]
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'dw-walkmusic') return;
@@ -78,6 +92,11 @@
   });
   // 산책을 끝내 산책 화면이 사라지면 음악도 멈춘다 (보이지 않는 채로 틀지 않는다)
   var hud = document.getElementById('hud');
-  if (hud && window.MutationObserver) new MutationObserver(function () { if (hud.classList.contains('hidden') && !box.classList.contains('hidden')) close(); }).observe(hud, { attributes: true, attributeFilter: ['class'] });
+  var hudWas = hud ? hud.classList.contains('hidden') : true;
+  if (hud && window.MutationObserver) new MutationObserver(function () {
+    var now = hud.classList.contains('hidden'), shown = hudWas && !now; hudWas = now;
+    if (now) { if (!box.classList.contains('hidden')) close(true); return; }
+    if (shown && on() && box.classList.contains('hidden')) { var d = store(); if (d && d.queue && d.queue.length) start(d); }   // 산책을 시작하면 지난번 곡부터 이어서
+  }).observe(hud, { attributes: true, attributeFilter: ['class'] });
   window.dwWalkMusic = { start: start, close: close, resume: function () { start(store()); }, state: S };
 })();

@@ -181,6 +181,7 @@ function start(i) {
   S.idx = i; room.classList.add('has'); nowMsg('♪ ' + s.title);
   if (!ytReady) { pendingStart = i; loadYT(); return; }
   player.loadVideoById(s.yt);
+  walkKeep();
   fetch(C.api, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
     body: 'act=play&id=' + s.id + '&csrf=' + encodeURIComponent(C.csrf) }).catch(() => { });
   drawList();
@@ -211,18 +212,28 @@ $('mrPlay').addEventListener('click', () => {
   S.playing ? player.pauseVideo() : player.playVideo();
 });
 $('mrNext').addEventListener('click', () => next(false));
-// 산책하면서 듣기: 고른 곡(없으면 지금 칸의 첫 곡)부터 그 칸 목록을 산책 화면의 작은 TV 에서 이어 튼다
-$('mrWalk').addEventListener('click', () => {
+// 산책하면서 듣기 (체크하면 계속 켜져 있다): 음악방에서 곡을 고를 때마다 그 곡과 칸 목록을 남겨 두고,
+// 음악방을 닫으면 산책 화면 구석의 작은 TV 에서 이어 튼다. 다음 산책을 시작할 때도 마지막 곡부터 다시 나온다
+const walkOn = () => store('dw_walkmusic_on') === '1';
+function walkData() {
   let queue = S.queue, idx = S.idx;
   if (idx < 0 || !queue.length) { queue = (C.list[S.cat] || []).slice(); idx = 0; }
-  if (!queue.length) { nowMsg('먼저 곡이 있는 칸을 골라 주세요.', 3); return; }
-  const data = { queue: queue.map((s) => ({ id: s.id, yt: s.yt, title: s.title })), idx };
-  if (player && ytReady) player.pauseVideo();
+  if (!queue.length) return null;
+  return { queue: queue.map((s) => ({ id: s.id, yt: s.yt, title: s.title })), idx };
+}
+function walkKeep() {
+  if (!walkOn()) return;
+  const data = walkData(); if (!data) return;
+  try { localStorage.setItem('dw_walkmusic', JSON.stringify(data)); } catch (e) { /* 저장 못 해도 이번 곡은 나온다 */ }
   let inWalk = false;
   try { inWalk = window.parent !== window && !!window.parent.dwWalkMusic; } catch (e) { inWalk = false; }
-  if (inWalk) { window.parent.postMessage({ type: 'dw-walkmusic', data }, location.origin); return; }
-  try { localStorage.setItem('dw_walkmusic', JSON.stringify(data)); } catch (e) { /* 저장 못 해도 산책은 간다 */ }
-  location.href = 'index.php?open=music';
+  if (inWalk) window.parent.postMessage({ type: 'dw-walkmusic-pick', data }, location.origin);   // 음악방을 닫으면 이어 튼다
+}
+$('mrWalk').checked = walkOn();
+$('mrWalk').addEventListener('change', (e) => {
+  store('dw_walkmusic_on', e.target.checked ? '1' : '0');
+  if (e.target.checked) { walkKeep(); nowMsg(S.idx >= 0 ? '음악방을 닫아도 이 곡이 산책 화면에서 이어서 나와요.' : '곡을 고르면 산책하는 동안 계속 나와요.', 4); }
+  else nowMsg('산책하면서 듣기를 껐어요.', 3);
 });
 $('mrPrev').addEventListener('click', prev);
 const opt = (id, key) => { const b = $(id); b.setAttribute('aria-pressed', S[key] ? 'true' : 'false');

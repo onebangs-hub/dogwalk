@@ -61,3 +61,8 @@
   .mr-vol input { width: 90px; }
 }
 .mr-opt.mr-walk { background: linear-gradient(180deg, #ffd36b, #ffb347); border-color: #e09a2d; color: #3e2817; font-weight: 700; }
+
+/* 산책하면서 듣기: 체크해 두면 다음에도 계속 켜져 있다 */
+.mr-walkchk { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; border-radius: 999px; border: 1px solid #e09a2d; background: linear-gradient(180deg, #fff3d6, #ffe2a8); color: #3e2817; font-size: 13px; font-weight: 700; cursor: pointer; user-select: none; }
+.mr-walkchk input { width: 18px; height: 18px; margin: 0; accent-color: #e07b00; cursor: pointer; }
+.mr-walkchk:has(input:checked) { background: linear-gradient(180deg, #ffd36b, #ffb347); }

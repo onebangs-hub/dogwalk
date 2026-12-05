@@ -61,7 +61,7 @@ page_head($name, 'mroom');
   <button type="button" id="mrNext" class="mr-btn" aria-label="다음 곡"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
   <button type="button" id="mrRepeat" class="mr-opt" aria-pressed="false" title="같은 곡 되풀이">한 곡 반복</button>
   <button type="button" id="mrShuffle" class="mr-opt" aria-pressed="false" title="섞어 듣기">섞어 듣기</button>
-  <button type="button" id="mrWalk" class="mr-opt mr-walk" title="고른 곡을 산책 화면에서 이어 듣기">산책하면서 듣기</button>
+  <label class="mr-walkchk" title="켜 두면 음악방에서 고른 곡이 산책하는 동안 계속 나와요 (다음 산책에도)"><input type="checkbox" id="mrWalk"><span>산책하면서 듣기</span></label>
   <label class="mr-vol" title="소리 크기"><svg viewBox="0 0 24 24"><path d="M4 9.5h4L13 5v14l-5-4.5H4z"/><path d="M16.5 9a4 4 0 0 1 0 6" fill="none"/></svg><input type="range" id="mrVol" min="0" max="100" value="40" aria-label="소리 크기"></label>
 </div>
 <p class="mr-tip">강아지 귀는 사람보다 훨씬 예민해요. 사람이 듣기에 조금 작다 싶은 소리로 틀어 주세요. 유튜브 영상이라 광고가 나올 수 있어요.</p>
