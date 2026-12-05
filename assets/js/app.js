@@ -62,6 +62,7 @@
     };
     var showBar = function (force) {                           // force: 메뉴의 [앱 설치] 를 눌렀을 때 (아니요·설치 기록과 상관없이 바로 보여 준다)
       if (force && bar) closeBar();
+      if (window.self !== window.top) return;                 // 산책 화면 위에 겹쳐 연 창(iframe) 안에서는 묻지 않는다
       if (bar || standalone || walking() || (!force && (refused() || store('dw_installed') === '1'))) return;
       bar = document.createElement('div'); bar.className = 'dw-install';
       bar.style.cssText = 'width:max-content;max-width:min(calc(100vw - 24px), 560px);box-sizing:border-box;white-space:normal;border-radius:22px';   // 좁은 화면에서는 글이 두 줄로 내려간다

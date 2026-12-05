@@ -112,7 +112,13 @@ function noise3(x, y, z) {
 /* 바닥·길 무늬 크기. 작을수록 첫 화면이 빨리 열린다 (여러 번 반복해 깔리므로 눈에 잘 띄지 않는다) */
 const TEX_BIG = 352, TEX_SMALL = 192;
 /* fn(u, v) -> [r, g, b] (0..255) 로 반복 텍스처를 만든다 */
-function tileTexture(size, fn, repeatX, repeatY) {
+const _tileCache = new Map();                                   // 같은 무늬는 한 번만 그린다 (그림은 같고 되풀이 횟수만 다르다)
+function tileTexture(size, fn, repeatX, repeatY, key) {
+  if (key && _tileCache.has(key)) {
+    const t = _tileCache.get(key).clone();                       // 그림(source)은 같이 쓴다: GPU 에도 한 번만 올라간다
+    t.repeat.set(repeatX || 1, repeatY || 1); t.needsUpdate = true;
+    return t;
+  }
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const g = cv.getContext('2d'), img = g.createImageData(size, size), d = img.data;
@@ -128,6 +134,7 @@ function tileTexture(size, fn, repeatX, repeatY) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX || 1, repeatY || 1);
   tex.anisotropy = MAX_ANISO;
+  if (key) { _tileCache.set(key, tex); return tileTexture(size, fn, repeatX, repeatY, key); }   // 처음 것도 사본을 준다 (원본은 깨끗하게 둔다)
   return tex;
 }
 /* 넓은 바닥이 같은 무늬로 되풀이되어 보이지 않도록, 자리에 따라 바탕색을 밝히거나 어둡게 한다.
@@ -154,7 +161,7 @@ function edgeAlpha(mode, rx, ry) {
     const wob = (fbm(u, v, 3, 3) - 0.5) * 0.3 + (fbm(u + 0.4, v + 0.7, 9, 2) - 0.5) * 0.16;
     const k = 1 - sstep((mode === 2 ? 0.22 : 0.62) + wob, mode === 2 ? 0.92 : 1.0, e);
     return [k * 255, k * 255, k * 255];
-  }, rx, ry);
+  }, rx, ry, 'edge' + mode);
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
@@ -169,7 +176,7 @@ const TEX = {
       c = mixc(c, [140, 150, 88], Math.max(0, fine - 0.55) * 1.2);
       const k = 0.82 + blade * 0.3;
       return [c[0] * k, c[1] * k, c[2] * k];
-    }, rx, ry);
+    }, rx, ry, 'tex_grass');
   },
   // 숲 바닥 잔디: 볕과 그늘이 섞여 얼룩덜룩한 풀밭 (서울숲)
   forestGrass(rx, ry) {
@@ -180,7 +187,7 @@ const TEX = {
       c = mixc(c, [150, 138, 92], Math.max(0, dry - 0.68) * 1.5);            // 군데군데 마른 풀
       const k = 0.88 + blade * 0.24;
       return [c[0] * k, c[1] * k, c[2] * k];
-    }, rx, ry);
+    }, rx, ry, 'tex_forestGrass');
   },
   // 가을 풀밭: 누렇게 마른 풀과 떨어진 잎
   autumnGrass(rx, ry) {
@@ -191,7 +198,7 @@ const TEX = {
       c = mixc(c, [170, 106, 52], Math.max(0, fall - 0.6) * 1.7);           // 떨어진 잎이 쌓인 자리
       const k = 0.9 + blade * 0.22;
       return [c[0] * k, c[1] * k, c[2] * k];
-    }, rx, ry);
+    }, rx, ry, 'tex_autumnGrass');
   },
   // 흙길: 밟혀 다져진 마른 흙과 작은 돌
   soil(rx, ry) {
@@ -202,7 +209,7 @@ const TEX = {
       if (peb > 0.85) c = mixc(c, [198, 192, 180], (peb - 0.85) * 4.5);      // 드러난 잔돌
       const k = 0.93 + grain * 0.14;
       return [c[0] * k, c[1] * k, c[2] * k];
-    }, rx, ry);
+    }, rx, ry, 'tex_soil');
   },
   // 아스팔트: 잔 알갱이 + 얼룩
   asphalt(rx, ry) {
@@ -210,7 +217,7 @@ const TEX = {
       const grain = hash2(Math.floor(u * 512), Math.floor(v * 512)), blot = fbm(u, v, 6, 3), crack = fbm(u, v, 24, 2);
       const k = 58 + grain * 34 + blot * 22 - (crack > 0.72 ? 14 : 0);
       return [k * 0.94, k * 1.0, k * 1.06];
-    }, rx, ry);
+    }, rx, ry, 'tex_asphalt');
   },
   // 보행로: 줄눈이 있는 블록 포장
   paving(rx, ry) {
@@ -222,7 +229,7 @@ const TEX = {
       const tone = hash2(Math.floor(u * cols + off) % cols, row), grain = hash2(Math.floor(u * 512), Math.floor(v * 512));
       const k = joint ? 0.72 : 0.92 + tone * 0.14 + grain * 0.06;
       return [196 * k, 180 * k, 156 * k];
-    }, rx, ry);
+    }, rx, ry, 'tex_paving');
   },
   // 돌 제방
   stone(rx, ry) {
@@ -230,7 +237,7 @@ const TEX = {
       const a = fbm(u, v, 8, 4), g = hash2(Math.floor(u * 256), Math.floor(v * 256));
       const k = 110 + a * 60 + g * 16;
       return [k, k * 0.98, k * 0.93];
-    }, rx, ry);
+    }, rx, ry, 'tex_stone');
   },
   // 나무껍질: 세로 결
   bark() {
@@ -238,7 +245,7 @@ const TEX = {
       const s = vnoise(u * 28, v * 5, 28), f = fbm(u, v, 16, 3);
       const k = 0.55 + s * 0.5 + f * 0.25;
       return [175 * k, 131 * k, 94 * k];
-    }, 2, 2);
+    }, 2, 2, 'tex_bark');
   },
   // 잎: 밝고 어두운 잎 무더기
   leaf() {
@@ -246,7 +253,7 @@ const TEX = {
       const a = fbm(u, v, 24, 3), b = vnoise(u * 90, v * 90, 90);
       const k = 0.66 + a * 0.42 + (b - 0.5) * 0.3;
       return [106 * k, 120 * k, 71 * k];
-    }, 7, 5);
+    }, 7, 5, 'tex_leaf');
   },
 };
 /* 하늘: 위는 짙고 지평선은 밝은 그러데이션, 해 주변이 밝다 */

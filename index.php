@@ -204,6 +204,9 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
 <?php if (setting('mroom_on', '1') === '1'): ?>
       <button type="button" id="btnMroom" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><?php echo h(setting('mroom_name', '강아지 음악방')); ?></button>
 <?php endif; ?>
+<?php if ($u && setting('news_on', '1') === '1'): ?>
+      <button type="button" id="btnNews" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/></svg><?php echo h(setting('news_name', '애견신문')); ?></button>
+<?php endif; ?>
 <?php if (setting('arcade_on', '1') === '1'): ?>
       <button type="button" id="btnArcade" class="hbtn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15h18l-2-5h-6l-2-3H7l-1 3H5z"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg>게임장</button>
 <?php endif; ?>
@@ -783,6 +786,25 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
   function close() { L.classList.add('hidden'); b.blur(); }
   b.addEventListener('click', function () { if (!f.getAttribute('src')) f.src = 'goods.php'; L.classList.remove('hidden'); });
   document.getElementById('goodsClose').addEventListener('click', close);
+  L.addEventListener('click', function (e) { if (e.target === L) close(); });
+})();
+</script>
+<?php endif; ?>
+<?php if ($u && setting('news_on', '1') === '1'): ?>
+<!-- 애견신문: 산책을 끊지 않고 신문(news.php)을 화면 위에 겹쳐 연다 -->
+<div id="newsLayer" class="story-layer hidden">
+  <div class="story-box">
+    <div class="story-bar"><b><?php echo h(setting('news_name', '애견신문')); ?></b><span><a href="news.php" target="_blank" rel="noopener" class="btn" style="text-decoration:none;color:inherit">새 창</a> <button type="button" id="newsClose" class="btn">닫기</button></span></div>
+    <iframe id="newsFrame" title="<?php echo h(setting('news_name', '애견신문')); ?>"></iframe>
+  </div>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('btnNews'), L = document.getElementById('newsLayer'), f = document.getElementById('newsFrame');
+  if (!b || !L) return;
+  function close() { L.classList.add('hidden'); b.blur(); }
+  b.addEventListener('click', function () { if (!f.getAttribute('src')) f.src = 'news.php'; L.classList.remove('hidden'); });
+  document.getElementById('newsClose').addEventListener('click', close);
   L.addEventListener('click', function (e) { if (e.target === L) close(); });
 })();
 </script>

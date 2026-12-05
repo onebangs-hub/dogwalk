@@ -43,6 +43,7 @@ function nw_ill_for($i) { global $illKeys, $illAt; return $illKeys[($illAt + $i)
 $secNames = array(); foreach ($issue as $s => $l) { if ($l) { $secNames[] = $s; } }
 
 page_head($name . ' 제' . news_no($day) . '호', 'news');
+?><script>if (window.self !== window.top) document.documentElement.classList.add('in-frame');</script><?php
 ?>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&display=swap">
