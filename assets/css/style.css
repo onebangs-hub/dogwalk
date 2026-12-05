@@ -1253,10 +1253,16 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
 .wm-bar #wmClose { background: #f6dcd6; color: #8a2b1a; font-size: 12px; letter-spacing: 0; }
 #hud.cafe .wm { display: none; }
 @media (max-width: 767px), (max-height: 480px) {
-  .wm { left: 8px; right: auto; top: 96px; width: 204px; border-width: 2px; border-radius: 12px; }
+  .wm { left: auto; right: 6px; top: 88px; width: 204px; border-width: 2px; border-radius: 12px; }   /* 폰: 사람과 강아지를 가리지 않게 오른쪽 위(지도 단추 아래), 끌어서 옮길 수 있다 */
   .wm-scr { height: 200px; }
 }
 @media (max-height: 480px) { .wm { top: 70px; } }
+/* 끌어서 옮기기: 아래 막대의 제목 부분을 잡고 끈다. 옮긴 자리는 기억한다 */
+.wm-bar b { cursor: grab; touch-action: none; }
+.wm.drag { box-shadow: 0 12px 28px rgba(6, 30, 14, .45); }
+.wm.drag .wm-bar b { cursor: grabbing; }
+.wm.drag .wm-scr iframe { pointer-events: none; }
+.wm-bar b::before { content: '⠿ '; color: #8aa58f; font-weight: 400; }
 
 .hud-btns { z-index: 5; }   /* 펼친 메뉴가 산책 음악 TV 위로 */
 
@@ -1309,9 +1315,13 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
   .home .nav-links #btnPushNav[data-on='1']::before { background: #e07b00; }
   .home .fmenu .fmenu-btn { padding: 7px 11px 7px 8px !important; font-size: 13.5px; gap: 5px; }
   .home .fmenu-paw { width: 20px; height: 20px; }
+  /* 글꼴·폰 폭이 달라도 넘치지 않게: 로고가 남는 자리만큼 줄어든다 */
+  .home .nav-pill .logo { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  .home .nav-pill .logo img { max-width: 100%; height: auto; max-height: 34px; object-fit: contain; object-position: left center; }
+  #startLayer .nav-links { flex: 0 0 auto; }
 }
 @media (max-width: 400px) {
-  .home .nav-pill .logo img { height: 28px; }
+  .home .nav-pill .logo img { max-height: 28px; }
   .home .nav-pill { padding-left: 10px; }
   .home .nav-links #btnInstallNav, .home .nav-links #btnPushNav { width: 32px; height: 32px; }
   .home .fmenu .fmenu-btn { padding: 6px 10px 6px 6px !important; font-size: 12.5px; }

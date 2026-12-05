@@ -9,6 +9,37 @@
  */
 (function () {
   var box = document.getElementById('walkMusic');
+  // 작은 TV 를 끌어서 옮긴다 (제목 막대를 잡고). 화면 안에만 두고, 옮긴 자리는 기억한다
+  (function () {
+    var grip = document.getElementById('wmTitle'); if (!grip) return;
+    var KEY = 'dw_wm_pos', st = null;
+    function clampPut(x, y) {
+      var pw = box.offsetParent ? box.offsetParent.clientWidth : window.innerWidth, ph = box.offsetParent ? box.offsetParent.clientHeight : window.innerHeight;
+      x = Math.max(4, Math.min(pw - box.offsetWidth - 4, x)); y = Math.max(4, Math.min(ph - box.offsetHeight - 4, y));
+      box.style.left = x + 'px'; box.style.top = y + 'px'; box.style.right = 'auto'; box.style.bottom = 'auto';
+      return [x, y];
+    }
+    function restore() { try { var p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p && window.innerWidth === p[2]) clampPut(p[0], p[1]); } catch (e) { /* 처음 자리 */ } }
+    grip.addEventListener('pointerdown', function (e) {
+      st = { id: e.pointerId, x: e.clientX, y: e.clientY, l: box.offsetLeft, t: box.offsetTop, moved: false };
+      grip.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
+    });
+    grip.addEventListener('pointermove', function (e) {
+      if (!st || e.pointerId !== st.id) return;
+      var dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!st.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      st.moved = true; box.classList.add('drag'); clampPut(st.l + dx, st.t + dy); e.stopPropagation();
+    });
+    function end(e) {
+      if (!st) return; box.classList.remove('drag');
+      if (st.moved) { try { localStorage.setItem(KEY, JSON.stringify([box.offsetLeft, box.offsetTop, window.innerWidth])); } catch (er) { /* 다음엔 처음 자리 */ } }
+      st = null; if (e) e.stopPropagation();
+    }
+    grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    window.addEventListener('resize', function () { box.style.left = box.style.top = box.style.right = box.style.bottom = ''; restore(); });
+    var wasHid = box.classList.contains('hidden');
+    if (window.MutationObserver) new MutationObserver(function () { var h = box.classList.contains('hidden'); if (wasHid && !h) restore(); wasHid = h; }).observe(box, { attributes: true, attributeFilter: ['class'] });
+  })();
   if (!box) return;
   var $ = function (id) { return document.getElementById(id); };
   var S = { queue: [], idx: 0, player: null, ready: false, want: null, held: false, playing: false };
