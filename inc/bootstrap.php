@@ -741,9 +741,20 @@ function maybe_cron()
 {
     if (time() - (int)setting('last_cron', 0) < 300) { return; }
     set_setting('last_cron', time());
-    require_once DW_ROOT . '/inc/notify.php';
-    try { run_scheduled(); } catch (Exception $e) { }
-    try { require_once DW_ROOT . '/inc/news.php'; news_auto(); } catch (Exception $e) { }      // 애견신문: 오늘 호 새 소식 더하기
+    // 알림 보내기·애견신문 기사 모으기는 바깥 서버를 여러 번 불러 오래 걸릴 수 있다.
+    // 화면을 연 사람이 기다리지 않도록 cron.php 를 따로 불러 놓고 바로 돌아온다 (그쪽은 끊겨도 끝까지 한다)
+    $key = (string)setting('cron_key', '');
+    if ($key === '') { $key = bin2hex(random_bytes(12)); set_setting('cron_key', $key); }
+    if (!function_exists('curl_init')) { return; }
+    $u = full_url('cron.php?key=' . $key);
+    $p = parse_url($u); $port = isset($p['port']) ? (int)$p['port'] : ($p['scheme'] === 'https' ? 443 : 80);
+    foreach (array(true, false) as $local) {                  // 먼저 이 서버 안(127.0.0.1)으로, 안 되면 바깥 주소로
+        $ch = curl_init($u);
+        $o = array(CURLOPT_RETURNTRANSFER => true, CURLOPT_NOSIGNAL => 1, CURLOPT_CONNECTTIMEOUT_MS => 600, CURLOPT_TIMEOUT_MS => 900, CURLOPT_HEADER => false);
+        if ($local && defined('CURLOPT_RESOLVE')) { $o[CURLOPT_RESOLVE] = array($p['host'] . ':' . $port . ':127.0.0.1'); }
+        curl_setopt_array($ch, $o); curl_exec($ch); $no = curl_errno($ch); curl_close($ch);
+        if ($no === 0 || $no === 28) { return; }             // 28 = 일부러 짧게 끊은 것 (저쪽은 계속 돈다)
+    }
 }
 
 function pay_sig($order) { return substr(hash_hmac('sha256', $order, setting('cron_key') . '|pay'), 0, 32); }

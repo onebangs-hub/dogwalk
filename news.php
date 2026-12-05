@@ -15,9 +15,9 @@ $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', get('d')) ? get('d') : $today;
 if ($day < $start) { $day = $start; }
 if ($day > $today) { $day = $today; }
 
-// 오늘·어제 호는 새 소식을 더하고(한 시간에 한 번), 아직 한 번도 만들지 않은 지난 호는 지금 만든다
+// 오늘·어제 호는 cron.php 가 뒤에서 한 시간에 한 번 채운다. 아직 한 번도 만들지 않은 지난 호만 지금 만든다
 if (news_ready()) {
-    news_auto();
+    if (session_status() === PHP_SESSION_ACTIVE) { session_write_close(); }   // 오래 걸려도 같은 사람의 다른 화면을 붙잡지 않게
     if ($day < date('Y-m-d', time() - 86400) && !(int)val('SELECT v FROM dw_settings WHERE k = ?', array('news_built_' . $day))) { @set_time_limit(90); news_build($day); }
 }
 $issue = news_issue($day);
