@@ -470,8 +470,9 @@ foreach (array_slice(array_keys($pre), 0, 12) as $m): ?><link rel="preload" href
     <div class="start-form">
       <div class="namerow">
         <span class="namelab">강아지 이름</span>
-        <input type="text" id="dogName" maxlength="12" placeholder="이름을 적어 주세요" autocomplete="off" aria-label="강아지 이름">
+        <input type="text" id="dogName" maxlength="12" placeholder="이름을 적어 주세요" autocomplete="off" aria-label="강아지 이름" aria-describedby="nameNeed">
       </div>
+      <p id="nameNeed" class="name-need" role="alert" hidden>🐾 강아지 이름을 먼저 적어 주세요!</p>
       <button type="button" id="btnStart" class="btn-go">산책 시작</button>
     </div>
     <a class="cue" href="#more">조작 방법과 기능<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></a>

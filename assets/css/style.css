@@ -1327,3 +1327,12 @@ body > .skiptranslate, .goog-te-banner-frame { display: none !important; } body 
   .home .fmenu .fmenu-btn { padding: 6px 10px 6px 6px !important; font-size: 12.5px; }
   .home .fmenu .fmenu-btn > svg:last-child { display: none; }
 }
+
+/* 강아지 이름 없이 [산책 시작] 을 누르면: 칸을 흔들고 빨갛게, 아래에 안내 */
+.namerow.need input { border-color: #e2553d !important; box-shadow: 0 0 0 4px rgba(226, 85, 61, .18) !important; background: #fff7f5; }
+.namerow.need input::placeholder { color: #c9462f; }
+.namerow.need { animation: nameShake .42s ease; }
+.name-need { margin: -2px 0 0; text-align: center; font-size: 14px; font-weight: 800; color: #c9462f; }
+.name-need[hidden] { display: none; }
+@keyframes nameShake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+@media (prefers-reduced-motion: reduce) { .namerow.need { animation: none; } }

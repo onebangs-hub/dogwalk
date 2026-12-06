@@ -4865,9 +4865,20 @@ function soundStop() { if (sound.audio) sound.audio.pause(); ambientApply(); }
 // 소리 고르기 칸은 없앴다: 늘 발걸음·코스 소리. 음악은 음악방에서 고른 곡을 산책하며 듣는다 (assets/js/walkmusic.js)
 sound.mode = 'steps';
 
+$('dogName').addEventListener('input', () => {
+  if (!$('dogName').value.trim()) return;
+  $('dogName').closest('.namerow').classList.remove('need'); if ($('nameNeed')) $('nameNeed').hidden = true;
+});
 function startWalk() {
   const name = $('dogName').value.trim().slice(0, 12);
-  game.name = name || '강아지';
+  if (!name) {                                                   // 이름이 비어 있으면 먼저 적어 달라고 한다
+    const row = $('dogName').closest('.namerow'), msg = $('nameNeed');
+    row.classList.remove('need'); void row.offsetWidth; row.classList.add('need');
+    if (msg) msg.hidden = false;
+    $('dogName').focus();
+    return;
+  }
+  game.name = name;
   store('dogwalk_name', name); store('dogwalk_time', game.timeOfDay);
   if (CFG.login && name && name !== CFG.dogName) {             // 이 기기의 계정에 강아지 이름을 남긴다 (다음에 와도 그대로)
     CFG.dogName = name;
